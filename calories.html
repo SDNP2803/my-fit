@@ -83,6 +83,11 @@ summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:
 </main>
 
 <script src="assets/app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/firebase-config.js"></script>
+<script src="assets/sync.js"></script>
 <script>
 {
 FT.nav('calories');
@@ -191,6 +196,11 @@ $('save').addEventListener('click', () => {
   $('save-msg').innerHTML = FT.save(FT.KEYS.plan, p) ? 'บันทึกแล้ว · <a href="weight.html" style="color:#fff">ไปบันทึกน้ำหนัก</a>' : 'บันทึกไม่ได้ เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล';
 });
 
+// แผนมาจากอีกเครื่องตอนที่หน้านี้ยังแสดงค่าตัวอย่าง → ใช้แผนนั้นแทน
+window.addEventListener('ft-data', () => {
+  const p = FT.load(FT.KEYS.plan, null);
+  if (isExample && p) { inp = Object.assign({}, p.inp); isExample = false; fill(); render(); }
+});
 fill();
 rateButtons(Math.abs(inp.tw - inp.w) < 0.5 ? 'keep' : inp.tw < inp.w ? 'lose' : 'gain');
 render();

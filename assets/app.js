@@ -14,7 +14,7 @@ window.FT = (function () {
     el.className = 'nav';
     el.innerHTML = '<a class="brand" href="./">My Fit</a><div class="links">' +
       PAGES.map(p => '<a href="' + p.href + '"' + (p.id === current ? ' aria-current="page"' : '') + '>' + p.label + '</a>').join('') +
-      '</div>';
+      '</div><div class="acct" id="acct"></div>';
   }
 
   // ---------- เก็บ/อ่านข้อมูลในเบราว์เซอร์ ----------
@@ -24,10 +24,26 @@ window.FT = (function () {
     try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
     catch (e) { return fallback; }
   }
-  function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
-    catch (e) { return false; }
+  // saveLocal: เขียนลงเครื่องอย่างเดียว (ใช้ตอนรับข้อมูลจากคลาวด์)
+  function saveLocal(key, value) {
+    try {
+      if (value == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) { return false; }
   }
+  // save: เขียนลงเครื่อง แล้วแจ้ง sync.js ให้ส่งขึ้นคลาวด์ (ถ้าล็อกอินอยู่)
+  const hooks = [];
+  function save(key, value) {
+    const prev = load(key, null);
+    if (value && typeof value === 'object' && !Array.isArray(value)) value.u = Date.now(); // เวลาแก้ล่าสุด ใช้ตัดสินตอนรวมข้อมูล
+    const ok = saveLocal(key, value);
+    hooks.forEach(h => { try { h(key, value, prev); } catch (e) { console.error(e); } });
+    return ok;
+  }
+  const onSave = fn => hooks.push(fn);
+  // แจ้งทุกหน้าว่าข้อมูลเปลี่ยนจากที่อื่น (อีกเครื่อง / ล็อกเอาต์)
+  const emit = () => window.dispatchEvent(new Event('ft-data'));
 
   // ---------- วันที่ ----------
   const pad = n => String(n).padStart(2, '0');
@@ -122,5 +138,5 @@ window.FT = (function () {
   const fmt0 = n => Math.round(n).toLocaleString('th-TH');
   const fmt1 = n => (Math.round(n * 10) / 10).toLocaleString('th-TH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-  return { nav, KEYS, load, save, toISO, fromISO, weekStart, weeksBetween, thDate, ACTIVITY, KCAL_PER_KG, calc, planWeightAt, bmi, fmt0, fmt1 };
+  return { nav, KEYS, load, save, saveLocal, onSave, emit, toISO, fromISO, weekStart, weeksBetween, thDate, ACTIVITY, KCAL_PER_KG, calc, planWeightAt, bmi, fmt0, fmt1 };
 })();

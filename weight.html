@@ -72,6 +72,11 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 </main>
 
 <script src="assets/app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/firebase-config.js"></script>
+<script src="assets/sync.js"></script>
 <script>
 {
 FT.nav('weight');
@@ -262,6 +267,13 @@ else {
   });
   render();
 }
+// ข้อมูลเปลี่ยนจากอีกเครื่อง หรือออกจากระบบ → โหลดใหม่แล้ววาดใหม่
+window.addEventListener('ft-data', () => {
+  const p = FT.load(FT.KEYS.plan, null);
+  if (!!p !== !!plan) { location.reload(); return; }
+  plan = p; list = FT.load(FT.KEYS.weights, []);
+  if (plan) render();
+});
 }
 </script>
 </body>

@@ -46,7 +46,7 @@
 
   <section class="card">
     <h2>สำรองและย้ายข้อมูล</h2>
-    <p class="note" style="margin-top:-6px">ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น ดาวน์โหลดเก็บไว้ หรือใช้ย้ายไปเครื่องอื่นได้</p>
+    <p class="note" style="margin-top:-6px">ถ้าเข้าสู่ระบบ ข้อมูลจะซิงก์ข้ามเครื่องเอง ถ้าไม่เข้าสู่ระบบ ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น ใช้ไฟล์สำรองเก็บไว้หรือย้ายเครื่องได้</p>
     <div class="bk">
       <button type="button" id="dl">ดาวน์โหลดไฟล์สำรอง</button>
       <label class="btn" for="up">นำเข้าไฟล์สำรอง</label>
@@ -58,6 +58,11 @@
 </main>
 
 <script src="assets/app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/firebase-config.js"></script>
+<script src="assets/sync.js"></script>
 <script>
 {
 FT.nav('home');
@@ -124,6 +129,7 @@ $('confirm').addEventListener('click', () => {
 });
 
 render();
+window.addEventListener('ft-data', render); // ข้อมูลเปลี่ยนจากอีกเครื่อง → วาดใหม่
 }
 </script>
 </body>

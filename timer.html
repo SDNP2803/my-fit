@@ -139,6 +139,11 @@ button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
 </section>
 
 <script src="assets/app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/firebase-config.js"></script>
+<script src="assets/sync.js"></script>
 <script>
 {
 FT.nav('timer');
@@ -147,7 +152,7 @@ const LIM={sets:[1,50],work:[5,3600],rest:[0,600],inc:[-60,120]};
 const clamp=(k,v)=>Math.min(LIM[k][1],Math.max(LIM[k][0],Math.round(v)));
 let cfg={sets:5,work:30,rest:10,custom:false,per:[],prep:true,sound:true,vibe:true,inc:5};
 try{const s=JSON.parse(localStorage.getItem('set-timer-cfg')||'null');if(s)cfg=Object.assign(cfg,s);}catch(e){}
-const save=()=>{try{localStorage.setItem('set-timer-cfg',JSON.stringify(cfg));}catch(e){}};
+const save=()=>FT.save(FT.KEYS.timer,cfg);
 
 const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 const fmtLong=s=>{const m=Math.floor(s/60),r=s%60;return (m?m+' นาที ':'')+(r||!m?r+' วินาที':'').trim();};
