@@ -3,290 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ตัวจับเวลาเซ็ต</title>
+<title>My Fit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
 <style>
-/* VOICE: gym scoreboard, direct and loud only where it matters
-   IDEA: the big wall clock in a training room whose whole face changes colour by phase
-   PICTURE: the clock itself, full colour field, giant digits
-   COLOUR and TYPE: red work, blue rest, amber get-ready, ink idle; Kanit for Thai, Barlow Condensed digits
-   LAYOUT: clock left, settings right, set timeline band below; stacks under 860px */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101214);--ink:light-dark(#14171b,#eef0f2);--mute:light-dark(#5c636c,#9aa3ad);--line:light-dark(#e3e6ea,#2a2f35);--card:light-dark(#f4f5f7,#1a1d21);--work:#e2462f;--rest:#1e66d0;--prep:#f5b82e;--idle:#1c2026}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Kanit,system-ui,sans-serif;overflow-x:clip}
-h1{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0;font-weight:600}
-h2{font-size:20px;margin:0;font-weight:500}
-.top{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
-.hint{font-size:14px;color:var(--mute)}
-kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--card)}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px);display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px}
-@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
-.clock{border-radius:20px;padding:clamp(20px,3vw,36px);color:#fff;background:var(--idle);display:flex;flex-direction:column;gap:10px;min-height:420px;transition:background .35s}
-.clock[data-phase=work]{background:var(--work)}.clock[data-phase=rest]{background:var(--rest)}.clock[data-phase=prep]{background:var(--prep);color:#2a1d00}
-.phase{align-self:flex-start;font-size:18px;font-weight:500;padding:4px 16px;border-radius:999px;background:rgba(255,255,255,.18)}
-.clock[data-phase=prep] .phase{background:rgba(0,0,0,.1)}
-.time{font:600 clamp(110px,17vw,220px)/1 "Barlow Condensed",Kanit,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;margin:auto 0 0}
-.time.warn{animation:pulse 1s steps(2) infinite}
-@keyframes pulse{50%{opacity:.55}}
-@media(prefers-reduced-motion:reduce){.time.warn{animation:none}.clock{transition:none}}
-.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:20px}
-.meta #next{opacity:.85;font-size:17px}
-.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden}
-.clock[data-phase=prep] .bar{background:rgba(0,0,0,.12)}
-.bar i{display:block;height:100%;width:0;background:currentColor}
-.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-button:focus-visible,input:focus-visible{outline:3px solid #5b9dff;outline-offset:2px}
-button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
-.clock button{border-color:rgba(255,255,255,.45);background:transparent;color:inherit}
-.clock[data-phase=prep] button{border-color:rgba(0,0,0,.3)}
-.clock button.go{background:#fff;color:#14171b;border-color:#fff;font-weight:500;min-width:140px;justify-content:center}
-.panel{background:var(--card);border-radius:20px;padding:8px 20px 16px;display:flex;flex-direction:column}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-.row .lb{font-size:16px}.row small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
-.stp{display:flex;align-items:center;gap:6px;flex:none}
-.stp button{width:44px;padding:0;justify-content:center;font-size:20px}
-.stp input{width:72px;height:44px;text-align:center;font:500 18px Kanit,sans-serif;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);-moz-appearance:textfield}
-.stp input::-webkit-inner-spin-button{-webkit-appearance:none}
-.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
-.tg input{width:22px;height:22px;accent-color:var(--work)}
-.total{margin-top:auto;padding-top:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.total b{font-size:24px;font-weight:600;white-space:nowrap}
-.note{font-size:13px;color:var(--mute);min-height:20px;margin:6px 0 0}
-.band{max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 48px}
-.bhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:14px}
-.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.tools label{display:flex;align-items:center;gap:8px;font-size:15px}
-.tools .stp input{width:60px}
-.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.it{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
-.it .hd{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--mute)}
-.it .v{font:600 30px/1 "Barlow Condensed",Kanit,sans-serif}
-.it .stp button{width:40px;min-height:40px}.it .stp input{width:64px;height:40px;font-size:17px}
-.it.now{border-color:var(--work);box-shadow:inset 0 0 0 1px var(--work)}
-.it.done{opacity:.5}
-.it .dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
-.it.now .dot{background:var(--work)}.it.done .dot{background:var(--mute)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:end}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero .msg{background:rgba(245,184,46,.18);color:#ffd88a}
+.hero .msg.good{background:rgba(95,211,154,.18);color:#9fe8c2}
+.hero a{color:#fff}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0}
+.tool{display:block;text-decoration:none;background:var(--card);border-radius:18px;padding:18px 20px;border:1px solid transparent}
+.tool:hover{border-color:var(--line)}
+.tool .t{font-size:20px;font-weight:500}
+.tool .d{color:var(--mute);font-size:15px}
+.tool .bar{height:6px;width:48px;border-radius:3px;margin-bottom:12px}
+.bk{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 </style>
 </head>
 <body>
-<header class="top">
-  <h1>ตัวจับเวลาเซ็ต</h1>
-  <span class="hint"><kbd>Space</kbd> เริ่ม/หยุด · <kbd>→</kbd> ข้ามช่วง · <kbd>R</kbd> รีเซ็ต</span>
-</header>
-
-<main class="wrap">
-  <section class="clock" id="clock" data-phase="idle" aria-live="polite">
-    <div class="phase" id="phase">พร้อม</div>
-    <div class="time" id="time">00:30</div>
-    <div class="meta"><span id="setinfo">5 เซ็ต</span><span id="next">กดเริ่ม หรือกด Space</span></div>
-    <div class="bar"><i id="bar"></i></div>
-    <div class="ctrl">
-      <button class="go" id="go">เริ่ม</button>
-      <button id="skip">ข้ามช่วง</button>
-      <button id="reset">รีเซ็ต</button>
+<nav id="nav"></nav>
+<main class="page">
+  <section class="dark hero" aria-live="polite">
+    <div>
+      <div class="sub">เป้าแคลวันนี้</div>
+      <div><span class="big" id="kcal">–</span> <span style="font-size:20px">kcal</span></div>
+      <div id="macros" class="sub" style="margin-top:6px"></div>
+    </div>
+    <div>
+      <div class="stats" id="stats"></div>
+      <div id="remind"></div>
     </div>
   </section>
 
-  <aside class="panel" id="panel">
-    <div class="row"><span class="lb">จำนวนเซ็ต</span>
-      <div class="stp"><button data-k="sets" data-d="-1" aria-label="ลดจำนวนเซ็ต">−</button><input id="in-sets" data-k="sets" type="number" inputmode="numeric" aria-label="จำนวนเซ็ต"><button data-k="sets" data-d="1" aria-label="เพิ่มจำนวนเซ็ต">+</button></div></div>
-    <div class="row"><span class="lb">วินาทีต่อเซ็ต<small id="work-note">ใช้กับทุกเซ็ต</small></span>
-      <div class="stp"><button data-k="work" data-d="-5" aria-label="ลดวินาทีต่อเซ็ต">−</button><input id="in-work" data-k="work" type="number" inputmode="numeric" aria-label="วินาทีต่อเซ็ต"><button data-k="work" data-d="5" aria-label="เพิ่มวินาทีต่อเซ็ต">+</button></div></div>
-    <div class="row"><span class="lb">พักระหว่างเซ็ต<small>วินาที · 0 = ไม่พัก</small></span>
-      <div class="stp"><button data-k="rest" data-d="-5" aria-label="ลดเวลาพัก">−</button><input id="in-rest" data-k="rest" type="number" inputmode="numeric" aria-label="เวลาพัก"><button data-k="rest" data-d="5" aria-label="เพิ่มเวลาพัก">+</button></div></div>
-    <label class="tg"><span>นับเตรียมตัว 5 วิ ก่อนเซ็ตแรก</span><input type="checkbox" id="prep"></label>
-    <label class="tg"><span>เสียงนับถอยหลัง 5 วิสุดท้าย</span><input type="checkbox" id="sound"></label>
-    <div style="padding-top:12px"><button id="test">ทดสอบเสียง</button></div>
-    <div class="total"><span>เวลารวมทั้งหมด</span><b id="total">–</b></div>
-    <p class="note" id="lock"></p>
-  </aside>
+  <div class="tools">
+    <a class="tool" href="calories.html"><div class="bar" style="background:#f5b82e"></div><div class="t">คำนวณแคล</div><div class="d">ตั้งเป้าน้ำหนัก ได้แคลต่อวันและสารอาหาร</div></a>
+    <a class="tool" href="weight.html"><div class="bar" style="background:#ff8a6b"></div><div class="t">บันทึกน้ำหนัก</div><div class="d">จดรายสัปดาห์ ดูกราฟเทียบแผน</div></a>
+    <a class="tool" href="timer.html"><div class="bar" style="background:#1e66d0"></div><div class="t">จับเวลาเซ็ต</div><div class="d">นับเซ็ต เวลาพัก และเสียงเตือน</div></a>
+  </div>
+
+  <section class="card">
+    <h2>สำรองและย้ายข้อมูล</h2>
+    <p class="note" style="margin-top:-6px">ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น ดาวน์โหลดเก็บไว้ หรือใช้ย้ายไปเครื่องอื่นได้</p>
+    <div class="bk">
+      <button type="button" id="dl">ดาวน์โหลดไฟล์สำรอง</button>
+      <label class="btn" for="up">นำเข้าไฟล์สำรอง</label>
+      <input type="file" id="up" accept=".json,application/json" hidden>
+      <button type="button" id="confirm" class="primary" hidden>ยืนยันนำเข้า</button>
+    </div>
+    <p class="note" id="bk-msg" role="status"></p>
+  </section>
 </main>
 
-<section class="band">
-  <div class="bhead">
-    <h2>เวลาแต่ละเซ็ต</h2>
-    <div class="tools">
-      <label><input type="checkbox" id="custom" style="width:20px;height:20px;accent-color:var(--work)"> กำหนดเวลารายเซ็ต</label>
-      <span id="ctools" class="tools">
-        <label>เพิ่มเซ็ตละ
-          <span class="stp"><input id="inc" type="number" inputmode="numeric" aria-label="วินาทีที่เพิ่มต่อเซ็ต"></span> วิ</label>
-        <button id="apply">ใช้แบบไล่ขึ้น</button>
-        <button id="same">ตั้งให้เท่ากัน</button>
-      </span>
-    </div>
-  </div>
-  <ol class="list" id="list"></ol>
-</section>
-
+<script src="assets/app.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id);
-const LIM={sets:[1,50],work:[5,3600],rest:[0,600],inc:[-60,120]};
-const clamp=(k,v)=>Math.min(LIM[k][1],Math.max(LIM[k][0],Math.round(v)));
-let cfg={sets:5,work:30,rest:10,custom:false,per:[],prep:true,sound:true,inc:5};
-try{const s=JSON.parse(localStorage.getItem('set-timer-cfg')||'null');if(s)cfg=Object.assign(cfg,s);}catch(e){}
-const save=()=>{try{localStorage.setItem('set-timer-cfg',JSON.stringify(cfg));}catch(e){}};
+FT.nav('home');
+const $ = id => document.getElementById(id);
 
-const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-const fmtLong=s=>{const m=Math.floor(s/60),r=s%60;return (m?m+' นาที ':'')+(r||!m?r+' วินาที':'').trim();};
-
-function syncPer(){
-  while(cfg.per.length<cfg.sets)cfg.per.push(cfg.per.length?cfg.per[cfg.per.length-1]:cfg.work);
-  cfg.per.length=cfg.sets;
+function render() {
+  const plan = FT.load(FT.KEYS.plan, null);
+  const list = FT.load(FT.KEYS.weights, []);
+  const card = (k, v) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  if (!plan) {
+    $('kcal').textContent = '–';
+    $('macros').innerHTML = '<a href="calories.html">ตั้งเป้าหมายก่อน</a> แล้วตัวเลขจะขึ้นที่นี่';
+    $('stats').innerHTML = ''; $('remind').innerHTML = '';
+    return;
+  }
+  const r = plan.res;
+  $('kcal').textContent = FT.fmt0(r.target);
+  $('macros').textContent = 'โปรตีน ' + FT.fmt0(r.protein) + ' g · ไขมัน ' + FT.fmt0(r.fat) + ' g · คาร์บ ' + FT.fmt0(r.carb) + ' g';
+  const last = list[list.length - 1];
+  $('stats').innerHTML =
+    card('ล่าสุด', last ? FT.fmt1(last.w) + ' <span class="u">kg</span>' : '–') +
+    card('เป้าหมาย', FT.fmt1(plan.inp.tw) + ' <span class="u">kg</span>');
+  const thisWeek = FT.toISO(FT.weekStart(new Date()));
+  $('remind').innerHTML = last && last.week === thisWeek
+    ? '<p class="msg good">บันทึกน้ำหนักสัปดาห์นี้แล้ว</p>'
+    : '<p class="msg">ยังไม่ได้บันทึกน้ำหนักสัปดาห์นี้ · <a href="weight.html">บันทึกเลย</a></p>';
 }
-const times=()=>cfg.custom?(syncPer(),cfg.per.slice()):Array(cfg.sets).fill(cfg.work);
 
-function buildSeq(){
-  const t=times(),q=[];
-  if(cfg.prep)q.push({t:'prep',s:5,i:-1});
-  t.forEach((w,i)=>{q.push({t:'work',s:w,i});if(i<t.length-1&&cfg.rest>0)q.push({t:'rest',s:cfg.rest,i});});
-  return q;
-}
+// ----- สำรองข้อมูล: รวมทุก key ของเว็บนี้เป็นไฟล์ JSON ไฟล์เดียว -----
+$('dl').addEventListener('click', () => {
+  const data = { app: 'my-fit', version: 1, exportedAt: new Date().toISOString() };
+  for (const k in FT.KEYS) data[k] = FT.load(FT.KEYS[k], null);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'my-fit-backup-' + FT.toISO(new Date()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('bk-msg').textContent = 'ดาวน์โหลดแล้ว เก็บไฟล์ไว้ในที่ปลอดภัย (มีข้อมูลน้ำหนักของคุณ)';
+});
 
-let st={seq:[],idx:-1,remain:0,end:0,run:false,last:null,done:false},tm=null;
-const active=()=>st.idx>=0&&!st.done;
-
-let ac=null;
-function ensureAudio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(e){ac=null;}}
-function beep(f,d,v){
-  if(!cfg.sound||!ac)return;
-  try{
-    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
-    o.type='square';o.frequency.value=f;
-    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||0.18,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+0.03);
-  }catch(e){}
-}
-const tick=()=>beep(880,0.12);
-const change=()=>beep(1320,0.5,0.22);
-const finale=()=>{beep(1320,0.25);setTimeout(()=>beep(1320,0.25),300);setTimeout(()=>beep(1760,0.7),600);};
-
-function loop(){
-  const left=st.end-Date.now();
-  if(left<=0){advance(true);return;}
-  const sec=Math.ceil(left/1000);
-  if(sec<=5&&sec!==st.last){st.last=sec;tick();}
+let pending = null;
+$('up').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.app !== 'my-fit') throw new Error();
+    pending = data;
+    const n = Array.isArray(data.weights) ? data.weights.length : 0;
+    $('bk-msg').textContent = 'ไฟล์จากวันที่ ' + FT.thDate(new Date(data.exportedAt)) + ' · มีน้ำหนัก ' + n + ' สัปดาห์ · ข้อมูลในเครื่องนี้จะถูกแทนทั้งหมด';
+    $('confirm').hidden = false;
+  } catch (err) {
+    pending = null; $('confirm').hidden = true;
+    $('bk-msg').textContent = 'อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ที่ดาวน์โหลดจากปุ่มด้านบน';
+  }
+});
+$('confirm').addEventListener('click', () => {
+  if (!pending) return;
+  for (const k in FT.KEYS) if (pending[k] != null) FT.save(FT.KEYS[k], pending[k]);
+  pending = null; $('confirm').hidden = true;
+  $('bk-msg').textContent = 'นำเข้าแล้ว';
   render();
-}
-function advance(withSound){
-  st.idx++;st.last=null;
-  if(st.idx>=st.seq.length){
-    st.done=true;st.run=false;clearInterval(tm);
-    if(withSound)finale();
-    renderAll();return;
-  }
-  if(withSound)change();
-  st.remain=st.seq[st.idx].s*1000;
-  st.end=Date.now()+st.remain;
-  render();
-}
-function start(){
-  ensureAudio();
-  if(st.idx<0||st.done){st.seq=buildSeq();st.idx=0;st.done=false;st.remain=st.seq[0].s*1000;st.last=null;}
-  st.end=Date.now()+st.remain;st.run=true;
-  clearInterval(tm);tm=setInterval(loop,100);
-  renderAll();
-}
-function pause(){st.remain=Math.max(0,st.end-Date.now());st.run=false;clearInterval(tm);render();}
-function reset(){clearInterval(tm);st={seq:[],idx:-1,remain:0,end:0,run:false,last:null,done:false};renderAll();}
-function skip(){
-  if(!active())return;
-  if(st.run){advance(false);return;}
-  st.idx++;st.last=null;
-  if(st.idx>=st.seq.length){st.done=true;renderAll();return;}
-  st.remain=st.seq[st.idx].s*1000;render();
-}
-
-const LABEL={idle:'พร้อม',prep:'เตรียมตัว',work:'ออกแรง',rest:'พัก',done:'ครบแล้ว'};
-function render(){
-  const n=cfg.sets,c=$('clock');
-  let phase,sec,frac=0,setinfo,next;
-  if(st.idx<0){phase='idle';sec=times()[0];setinfo=n+' เซ็ต';next='กดเริ่ม หรือกด Space';}
-  else if(st.done){phase='done';sec=0;frac=1;setinfo='ครบ '+n+' เซ็ต';next='กดเริ่มเพื่อเล่นใหม่';}
-  else{
-    const seg=st.seq[st.idx],left=st.run?Math.max(0,st.end-Date.now()):st.remain;
-    phase=seg.t;sec=Math.ceil(left/1000);frac=1-left/(seg.s*1000);
-    setinfo=seg.t==='prep'?'ก่อนเซ็ต 1':(seg.t==='rest'?'หลังเซ็ต ':'เซ็ต ')+(seg.i+1)+' / '+n;
-    const nx=st.seq[st.idx+1];
-    next=!nx?'ช่วงสุดท้าย':nx.t==='work'?'ถัดไป: เซ็ต '+(nx.i+1)+' · '+nx.s+' วิ':'ถัดไป: พัก '+nx.s+' วิ';
-    if(!st.run)next='หยุดชั่วคราว · '+next;
-  }
-  c.dataset.phase=phase;
-  $('phase').textContent=LABEL[phase];
-  $('time').textContent=fmt(sec);
-  $('time').classList.toggle('warn',st.run&&sec<=5&&phase!=='done');
-  $('setinfo').textContent=setinfo;
-  $('next').textContent=next;
-  $('bar').style.width=Math.round(Math.min(1,Math.max(0,frac))*100)+'%';
-  $('go').textContent=st.run?'หยุด':(active()?'ทำต่อ':'เริ่ม');
-  document.title=active()?fmt(sec)+' · '+LABEL[phase]:'ตัวจับเวลาเซ็ต';
-  const cur=active()?st.seq[st.idx]:null;
-  document.querySelectorAll('#list .it').forEach(li=>{
-    const i=+li.dataset.i;
-    const isNow=cur&&cur.t==='work'&&cur.i===i;
-    const isDone=st.done||(cur&&(cur.i>i||(cur.t==='rest'&&cur.i===i)));
-    li.classList.toggle('now',!!isNow);li.classList.toggle('done',!!isDone&&!isNow);
-  });
-}
-
-function renderList(){
-  const t=times(),lock=active();
-  $('list').innerHTML=t.map((w,i)=>'<li class="it" data-i="'+i+'"><div class="hd"><span>เซ็ต '+(i+1)+'</span><span class="dot"></span></div>'+
-    (cfg.custom?'<div class="stp"><button data-p="'+i+'" data-d="-5" aria-label="ลดเวลาเซ็ต '+(i+1)+'"'+(lock?' disabled':'')+'>−</button><input data-pi="'+i+'" type="number" inputmode="numeric" value="'+w+'" aria-label="วินาทีเซ็ต '+(i+1)+'"'+(lock?' disabled':'')+'><button data-p="'+i+'" data-d="5" aria-label="เพิ่มเวลาเซ็ต '+(i+1)+'"'+(lock?' disabled':'')+'>+</button></div>'
-    :'<span class="v">'+fmt(w)+'</span>')+'</li>').join('');
-}
-function renderAll(){
-  const lock=active();
-  for(const k of ['sets','work','rest'])$('in-'+k).value=cfg[k];
-  $('inc').value=cfg.inc;$('prep').checked=cfg.prep;$('sound').checked=cfg.sound;$('custom').checked=cfg.custom;
-  $('ctools').style.display=cfg.custom?'':'none';
-  $('work-note').textContent=cfg.custom?'ค่าตั้งต้นของแบบไล่ขึ้น':'ใช้กับทุกเซ็ต';
-  document.querySelectorAll('#panel input,#panel .stp button,.tools input,.tools button').forEach(el=>{if(el.id!=='sound'&&el.id!=='test')el.disabled=lock;});
-  $('lock').textContent=lock?'กำลังจับเวลาอยู่ · กดรีเซ็ตก่อนจึงแก้ค่าได้':'';
-  const t=times(),tot=t.reduce((a,b)=>a+b,0)+cfg.rest*Math.max(0,cfg.sets-1)*(cfg.rest>0?1:0)+(cfg.prep?5:0);
-  $('total').textContent=fmtLong(tot);
-  renderList();render();
-}
-function setCfg(k,v){
-  if(active()||isNaN(v))return renderAll();
-  cfg[k]=clamp(k,v);
-  if(k==='sets')syncPer();
-  save();renderAll();
-}
-
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.k)setCfg(b.dataset.k,cfg[b.dataset.k]+ +b.dataset.d);
-  else if(b.dataset.p!==undefined){if(active())return;const i=+b.dataset.p;syncPer();cfg.per[i]=clamp('work',cfg.per[i]+ +b.dataset.d);save();renderAll();}
 });
-document.addEventListener('change',e=>{
-  const el=e.target;
-  if(el.dataset.k)setCfg(el.dataset.k,parseInt(el.value,10));
-  else if(el.dataset.pi!==undefined){const v=parseInt(el.value,10);if(!isNaN(v)&&!active()){syncPer();cfg.per[+el.dataset.pi]=clamp('work',v);save();}renderAll();}
-  else if(el.id==='inc'){const v=parseInt(el.value,10);if(!isNaN(v))cfg.inc=clamp('inc',v);save();renderAll();}
-  else if(el.id==='prep'||el.id==='sound'||el.id==='custom'){
-    if(el.id==='custom'&&el.checked&&!cfg.per.length)cfg.per=Array(cfg.sets).fill(cfg.work);
-    cfg[el.id]=el.checked;save();renderAll();
-  }
-});
-$('go').addEventListener('click',()=>st.run?pause():start());
-$('reset').addEventListener('click',reset);
-$('skip').addEventListener('click',skip);
-$('test').addEventListener('click',()=>{ensureAudio();const s=cfg.sound;cfg.sound=true;tick();setTimeout(change,400);cfg.sound=s;});
-$('apply').addEventListener('click',()=>{if(active())return;cfg.per=Array.from({length:cfg.sets},(_,i)=>clamp('work',cfg.work+i*cfg.inc));save();renderAll();});
-$('same').addEventListener('click',()=>{if(active())return;cfg.per=Array(cfg.sets).fill(cfg.work);save();renderAll();});
-document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,button,label'))return;
-  if(e.code==='Space'){e.preventDefault();st.run?pause():start();}
-  else if(e.key==='ArrowRight')skip();
-  else if(e.key==='r'||e.key==='R'||e.key==='ร')reset();
-});
-syncPer();renderAll();
+
+render();
 }
 </script>
 </body>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บันทึกน้ำหนัก · My Fit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.fig{position:relative;height:300px;margin-top:16px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#b9c0c8;margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.dark .msg{background:rgba(245,184,46,.18);color:#ffd88a}
+.dark .msg.good{background:rgba(95,211,154,.18);color:#9fe8c2}
+.plan{font-size:15px;line-height:1.8;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.plan b{font-weight:500}
+.up{color:var(--bad)}.down{color:var(--ok)}
+td button{min-height:36px;padding:0 12px;font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.dark .btns button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="page">
+  <div class="head">
+    <h1>บันทึกน้ำหนักรายสัปดาห์</h1>
+    <p>ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันจันทร์หลังเข้าห้องน้ำ</p>
+  </div>
+
+  <div id="noplan" class="card empty" hidden>
+    <p>ยังไม่มีแผน ต้องตั้งเป้าหมายก่อน เพื่อใช้เทียบความคืบหน้า</p>
+    <a class="btn primary" href="calories.html">ไปตั้งเป้าหมาย</a>
+  </div>
+
+  <div id="main" hidden>
+    <div class="grid2">
+      <form class="card" id="f" novalidate>
+        <h2>บันทึกสัปดาห์นี้</h2>
+        <div class="row2">
+          <label class="field"><span>วันที่ชั่ง</span><input id="d" type="date"><small id="d-n"></small></label>
+          <label class="field"><span>น้ำหนัก (kg)</span><input id="w" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="78.5"><small class="err-t" id="w-e"></small></label>
+        </div>
+        <button class="primary" id="add" type="submit" style="width:100%">บันทึก</button>
+        <div class="plan" id="plan"></div>
+      </form>
+
+      <section class="dark" aria-live="polite">
+        <div class="stats" id="stats"></div>
+        <div class="fig"><svg id="chart" role="img" aria-label="กราฟน้ำหนักเทียบแผน"></svg></div>
+        <div class="legend"><span><i style="background:#ff8a6b"></i>น้ำหนักจริง</span><span><i style="background:#8b939c"></i>ตามแผน</span><span><i style="background:#7fb2ff"></i>เป้าหมาย</span></div>
+        <div id="advice"></div>
+        <div class="btns">
+          <button type="button" id="recalc">คำนวณเป้าแคลใหม่จากน้ำหนักล่าสุด</button>
+        </div>
+        <p class="sub" id="recalc-msg" style="font-size:14px;margin:8px 0 0"></p>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:20px">
+      <h2>ประวัติ</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>สัปดาห์ (จันทร์)</th><th class="n">น้ำหนัก</th><th class="n">เทียบก่อน</th><th class="n">ตามแผน</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="empty" id="norows">ยังไม่มีบันทึก เริ่มจากสัปดาห์นี้ได้เลย</p>
+    </section>
+  </div>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+{
+FT.nav('weight');
+const $ = id => document.getElementById(id);
+let plan = FT.load(FT.KEYS.plan, null);
+let list = FT.load(FT.KEYS.weights, []);
+let delArm = null;
+
+const sortList = () => list.sort((a, b) => a.week < b.week ? -1 : 1);
+const saveList = () => { sortList(); FT.save(FT.KEYS.weights, list); };
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + FT.fmt1(Math.abs(n));
+
+function weekOfInput() {
+  const v = $('d').value;
+  return v ? FT.toISO(FT.weekStart(FT.fromISO(v))) : null;
+}
+function updateHint() {
+  const wk = weekOfInput();
+  if (!wk) { $('d-n').textContent = ''; return; }
+  const ex = list.find(e => e.week === wk);
+  $('d-n').textContent = 'บันทึกเป็นสัปดาห์ ' + FT.thDate(FT.fromISO(wk)) + (ex ? ' · มีค่าเดิม ' + FT.fmt1(ex.w) + ' kg จะถูกแทน' : '');
+  $('add').textContent = ex ? 'แทนค่าเดิม' : 'บันทึก';
+}
+
+function renderPlan() {
+  const r = plan.res, i = plan.inp;
+  const verb = r.goal === 'lose' ? 'ลด' : r.goal === 'gain' ? 'เพิ่ม' : 'คง';
+  $('plan').innerHTML =
+    '<div><b>แผนปัจจุบัน</b> · เริ่มสัปดาห์ ' + FT.thDate(FT.fromISO(plan.startDate)) + '</div>' +
+    '<div>' + FT.fmt1(plan.startWeight) + ' → ' + FT.fmt1(i.tw) + ' kg · ' + verb + (r.goal === 'keep' ? 'น้ำหนัก' : ' ' + (plan.lineRate ?? r.rate).toFixed(2) + ' kg/สัปดาห์') + '</div>' +
+    '<div>เป้าแคล <b>' + FT.fmt0(r.target) + ' kcal/วัน</b>' + (plan.adjusted ? ' (ปรับตามผลจริงแล้ว)' : '') + ' · <a href="calories.html">แก้แผน</a></div>';
+}
+
+function stats() {
+  const out = {};
+  if (!list.length) return out;
+  const first = list[0], last = list[list.length - 1];
+  out.last = last;
+  out.changed = last.w - plan.startWeight;
+  out.remain = Math.abs(plan.inp.tw - last.w);
+  const span = FT.weeksBetween(first.week, last.week);
+  if (span >= 1) out.avg = (last.w - first.w) / span;
+  // ช่วงล่าสุดไม่เกิน 4 สัปดาห์ ใช้ประเมินว่าเป็นไปตามแผนไหม
+  const recent = list.filter(e => FT.weeksBetween(e.week, last.week) <= 4);
+  const rspan = FT.weeksBetween(recent[0].week, last.week);
+  if (recent.length >= 3 && rspan >= 3) { out.recentRate = (last.w - recent[0].w) / rspan; out.recentSpan = rspan; }
+  return out;
+}
+
+function renderStats(s) {
+  const card = (k, v) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  if (!s.last) { $('stats').innerHTML = card('ล่าสุด', '–') + card('เปลี่ยนจากเริ่ม', '–') + card('เหลืออีก', FT.fmt1(Math.abs(plan.inp.tw - plan.startWeight)) + ' <span class="u">kg</span>'); return; }
+  let eta = '–';
+  const dir = plan.res.goal === 'lose' ? -1 : plan.res.goal === 'gain' ? 1 : 0;
+  if (s.remain < 0.3) eta = 'ถึงแล้ว';
+  else if (s.avg && dir && Math.sign(s.avg) === dir) {
+    const d = FT.fromISO(s.last.week); d.setDate(d.getDate() + Math.round(s.remain / Math.abs(s.avg) * 7)); eta = FT.thDate(d);
+  }
+  $('stats').innerHTML =
+    card('ล่าสุด', FT.fmt1(s.last.w) + ' <span class="u">kg</span>') +
+    card('เปลี่ยนจากเริ่ม', signed(s.changed) + ' <span class="u">kg</span>') +
+    card('เฉลี่ยต่อสัปดาห์', s.avg != null ? signed(s.avg) + ' <span class="u">kg</span>' : '–') +
+    card('คาดถึงเป้า', eta);
+}
+
+function renderAdvice(s) {
+  const el = $('advice');
+  el.innerHTML = '';
+  const r = plan.res, rate = plan.lineRate ?? r.rate;
+  if (r.goal === 'keep' || !rate) return;
+  if (s.recentRate == null) {
+    el.innerHTML = '<p class="msg">บันทึกอย่างน้อย 3 ครั้งในช่วง 3–4 สัปดาห์ แล้วจะประเมินให้ว่าเป็นไปตามแผนไหม</p>';
+    return;
+  }
+  const lose = r.goal === 'lose';
+  const actual = lose ? -s.recentRate : s.recentRate;   // ความเร็วจริงในทิศของเป้า (บวก = ไปถูกทาง)
+  const kcalPerKgWeek = FT.KCAL_PER_KG / 7;
+  let m = '', cls = 'msg', apply = null;
+  const tooFast = lose ? Math.max(rate * 1.5, plan.inp.w * 0.01) : rate * 1.5;
+  if (actual < rate * 0.6) {
+    const gap = rate - actual;
+    let nt = lose ? r.target - gap * kcalPerKgWeek : r.target + gap * kcalPerKgWeek;
+    if (lose) nt = Math.max(nt, r.floor);
+    const diff = Math.round(Math.abs(nt - r.target) / 10) * 10;
+    m = (lose ? 'ลดได้' : 'เพิ่มได้') + 'ช้ากว่าแผน (' + FT.fmt1(Math.max(0, actual)) + ' จาก ' + FT.fmt1(rate) + ' kg/สัปดาห์ ใน ' + s.recentSpan + ' สัปดาห์ล่าสุด). ';
+    if (diff >= 50) { m += 'ถ้ากินตามเป้าได้จริงแล้ว ลอง' + (lose ? 'ลด' : 'เพิ่ม') + 'อีก ~' + diff + ' kcal เป็น ' + FT.fmt0(nt) + ' kcal/วัน' + (lose && nt <= r.floor ? ' (ขั้นต่ำที่ปลอดภัยแล้ว ถ้ายังไม่ลด ให้เพิ่มการเคลื่อนไหวแทน)' : ''); apply = nt; }
+    else m += 'เป้าแคลอยู่ที่ขั้นต่ำที่ปลอดภัยแล้ว ลองเพิ่มการเคลื่อนไหวแทน';
+  } else if (actual > tooFast) {
+    const nt = lose ? r.target + (actual - rate) * kcalPerKgWeek : r.target - (actual - rate) * kcalPerKgWeek;
+    m = (lose ? 'ลด' : 'เพิ่ม') + 'เร็วกว่าแผนมาก (' + FT.fmt1(actual) + ' kg/สัปดาห์) ' + (lose ? 'เสี่ยงเสียกล้ามเนื้อ ลองเพิ่มเป็น ' : 'น้ำหนักที่เพิ่มอาจเป็นไขมันมาก ลองลดเป็น ') + FT.fmt0(nt) + ' kcal/วัน';
+    apply = nt;
+  } else {
+    m = 'เป็นไปตามแผน (' + FT.fmt1(actual) + ' kg/สัปดาห์) ทำต่อแบบเดิมได้เลย'; cls = 'msg good';
+  }
+  el.innerHTML = '<p class="' + cls + '">' + m + '</p>' +
+    (apply ? '<div class="btns" style="margin-top:8px"><button type="button" id="apply">ใช้เป้าใหม่ ' + FT.fmt0(apply) + ' kcal</button></div>' : '') +
+    '<p class="sub" style="font-size:13px;margin:8px 0 0">คำแนะนำนี้คิดจากสมมติฐานว่ากินได้ตามเป้าจริง น้ำหนักแกว่งได้ 0.5–1 kg ตามน้ำและอาหารในวันนั้น</p>';
+  if (apply) $('apply').onclick = () => {
+    plan.res.target = apply; plan.adjusted = true; FT.save(FT.KEYS.plan, plan);
+    $('recalc-msg').textContent = 'ปรับเป้าเป็น ' + FT.fmt0(apply) + ' kcal/วัน แล้ว';
+    render();
+  };
+}
+
+function drawChart() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W) return;
+  const narrow = W < 520;
+  const pad = { l: 44, r: 12, t: 12, b: 28 };
+  const lastWeek = list.length ? FT.weeksBetween(plan.startDate, list[list.length - 1].week) : 0;
+  const firstWeek = list.length ? Math.min(0, FT.weeksBetween(plan.startDate, list[0].week)) : 0;
+  const r = plan.res, rate = plan.lineRate ?? r.rate;
+  const planWeeks = rate > 0 ? Math.ceil(Math.abs(plan.inp.tw - plan.startWeight) / rate) : 8;
+  const maxX = Math.max(lastWeek + 2, Math.min(planWeeks, lastWeek + 12), 4);
+  const ys = [plan.startWeight, plan.inp.tw].concat(list.map(e => e.w));
+  let lo = Math.floor(Math.min.apply(null, ys) - 1), hi = Math.ceil(Math.max.apply(null, ys) + 1);
+  const X = x => pad.l + (x - firstWeek) / (maxX - firstWeek) * (W - pad.l - pad.r);
+  const Y = y => pad.t + (hi - y) / (hi - lo) * (H - pad.t - pad.b);
+  let s = '';
+  const stepY = Math.max(1, Math.ceil((hi - lo) / (narrow ? 4 : 6)));
+  for (let y = lo; y <= hi; y += stepY) s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(y) + '" y2="' + Y(y) + '" stroke="rgba(255,255,255,.1)"/><text x="' + (pad.l - 8) + '" y="' + (Y(y) + 4) + '" fill="#b9c0c8" font-size="12" text-anchor="end">' + y + '</text>';
+  const stepX = Math.max(1, Math.ceil((maxX - firstWeek) / (narrow ? 4 : 8)));
+  for (let x = firstWeek; x <= maxX; x += stepX) s += '<text x="' + X(x) + '" y="' + (H - 8) + '" fill="#b9c0c8" font-size="12" text-anchor="middle">' + (x === 0 ? 'เริ่ม' : 'ส.' + x) + '</text>';
+  s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(plan.inp.tw) + '" y2="' + Y(plan.inp.tw) + '" stroke="#7fb2ff" stroke-width="2" stroke-dasharray="2 4"/>';
+  const pl = []; for (let x = 0; x <= maxX; x++) pl.push(X(x) + ',' + Y(FT.planWeightAt(plan, x)));
+  s += '<polyline points="' + pl.join(' ') + '" fill="none" stroke="#8b939c" stroke-width="2" stroke-dasharray="6 5"/>';
+  if (list.length) {
+    const pts = list.map(e => [X(FT.weeksBetween(plan.startDate, e.week)), Y(e.w)]);
+    s += '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="#ff8a6b" stroke-width="3" stroke-linejoin="round"/>';
+    s += pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4.5" fill="#ff8a6b" stroke="#1c2026" stroke-width="2"/>').join('');
+  }
+  svg.innerHTML = s;
+}
+
+function renderRows() {
+  const rows = list.slice().reverse();
+  $('norows').hidden = rows.length > 0;
+  $('rows').innerHTML = rows.map((e, idx) => {
+    const prev = rows[idx + 1];
+    const d = prev ? e.w - prev.w : null;
+    const pw = FT.planWeightAt(plan, FT.weeksBetween(plan.startDate, e.week));
+    const good = d == null ? '' : (plan.res.goal === 'gain' ? d > 0 : d < 0) ? 'down' : d === 0 ? '' : 'up';
+    return '<tr><td style="white-space:nowrap">' + FT.thDate(FT.fromISO(e.week)) + '</td><td class="n">' + FT.fmt1(e.w) + '</td><td class="n ' + good + '">' + (d == null ? '–' : signed(d)) + '</td><td class="n">' + FT.fmt1(pw) + '</td><td class="n"><button type="button" data-del="' + e.week + '">' + (delArm === e.week ? 'ยืนยันลบ' : 'ลบ') + '</button></td></tr>';
+  }).join('');
+}
+
+function render() {
+  renderPlan();
+  const s = stats();
+  renderStats(s); renderAdvice(s); renderRows(); drawChart(); updateHint();
+}
+
+if (!plan) { $('noplan').hidden = false; }
+else {
+  $('main').hidden = false;
+  $('d').value = FT.toISO(new Date());
+  $('d').max = FT.toISO(new Date());
+  new ResizeObserver(drawChart).observe($('chart'));
+
+  $('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const w = parseFloat($('w').value), wk = weekOfInput();
+    if (!(w >= 30 && w <= 300)) { $('w-e').textContent = 'ใส่น้ำหนัก 30–300 kg'; return; }
+    if (!wk) { $('d-n').textContent = 'เลือกวันที่ก่อน'; return; }
+    if (FT.fromISO($('d').value) > new Date()) { $('d-n').textContent = 'วันที่อยู่ในอนาคต'; return; }
+    list = list.filter(x => x.week !== wk); list.push({ week: wk, w: Math.round(w * 10) / 10 });
+    saveList(); $('w').value = ''; render();
+  });
+  $('w').addEventListener('input', () => { $('w-e').textContent = ''; });
+  $('d').addEventListener('input', updateHint);
+  $('rows').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (delArm !== b.dataset.del) { delArm = b.dataset.del; renderRows(); return; }
+    list = list.filter(x => x.week !== delArm); delArm = null; saveList(); render();
+  });
+  $('recalc').addEventListener('click', () => {
+    if (!list.length) { $('recalc-msg').textContent = 'ยังไม่มีน้ำหนักที่บันทึกไว้'; return; }
+    const latest = list[list.length - 1].w;
+    const inp = Object.assign({}, plan.inp, { w: latest });
+    const r = FT.calc(inp);
+    if (r.errors.length || r.blocked) { $('recalc-msg').textContent = 'คำนวณไม่ได้ ลองแก้แผนในหน้าคำนวณแคล'; return; }
+    const before = plan.res.target;
+    plan.inp = inp; plan.adjusted = false;
+    Object.assign(plan.res, { goal: r.goal, rate: r.rate, target: r.target, bmr: r.bmr, tdee: r.tdee, floor: r.floor, protein: r.protein, fat: r.fat, carb: r.carb });
+    FT.save(FT.KEYS.plan, plan);
+    $('recalc-msg').textContent = 'คำนวณจาก ' + FT.fmt1(latest) + ' kg: ' + FT.fmt0(before) + ' → ' + FT.fmt0(r.target) + ' kcal/วัน';
+    render();
+  });
+  render();
+}
+}
+</script>
+</body>
+</html>

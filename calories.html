@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คำนวณแคล · My Fit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.res .goal{font-size:18px;margin:6px 0 16px}
+.macro{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-top:16px;font-size:15px}
+.macro .b{height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
+.macro .b i{display:block;height:100%}
+.macro .g{white-space:nowrap;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.dark .actions .btn,.dark .actions button{background:#fff;color:#14171b;border-color:#fff}
+.dark .actions button.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+details{margin-top:20px}
+summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+.how{font-size:15px;line-height:1.7}
+.how code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+.dark .msg{background:rgba(245,184,46,.18);color:#ffd88a}
+.dark .msg.err{background:rgba(255,120,100,.2);color:#ffb3a6}
+.example{font-size:13px;color:var(--mute);margin:-4px 0 14px}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="page">
+  <div class="head">
+    <h1>คำนวณแคลอรีต่อวัน</h1>
+    <p>กรอกข้อมูล ผลจะคำนวณให้ทันที</p>
+  </div>
+
+  <div class="grid2">
+    <form class="card" id="f" novalidate>
+      <p class="example" id="example">ตอนนี้เป็นค่าตัวอย่าง ให้แก้เป็นข้อมูลของคุณ</p>
+      <div class="field"><span>เพศ</span>
+        <div class="seg">
+          <label><input type="radio" name="sex" value="m"><span>ชาย</span></label>
+          <label><input type="radio" name="sex" value="f"><span>หญิง</span></label>
+        </div>
+      </div>
+      <div class="row2">
+        <label class="field"><span>อายุ (ปี)</span><input id="age" type="number" inputmode="numeric" min="18" max="80"><small class="err-t" id="e-age"></small></label>
+        <label class="field"><span>ส่วนสูง (cm)</span><input id="h" type="number" inputmode="decimal" min="120" max="230" step="0.1"><small class="err-t" id="e-h"></small></label>
+        <label class="field"><span>น้ำหนักตอนนี้ (kg)</span><input id="w" type="number" inputmode="decimal" min="30" max="300" step="0.1"><small class="err-t" id="e-w"></small></label>
+        <label class="field"><span>น้ำหนักเป้าหมาย (kg)</span><input id="tw" type="number" inputmode="decimal" min="30" max="300" step="0.1"><small class="err-t" id="e-tw"></small></label>
+      </div>
+      <label class="field"><span>ระดับกิจกรรม</span><select id="act"></select></label>
+      <div class="field" id="rate-f"><span id="rate-l">ความเร็วที่อยากลด</span>
+        <div class="seg" id="rate"></div>
+        <small id="rate-n"></small>
+      </div>
+    </form>
+
+    <section class="dark res" aria-live="polite">
+      <div class="sub">เป้าหมายต่อวัน</div>
+      <div><span class="big" id="target">–</span> <span style="font-size:20px">kcal</span></div>
+      <div class="goal" id="goal">กรอกข้อมูลให้ครบ</div>
+      <div class="stats">
+        <div class="stat"><div class="k">BMR พลังงานขณะพัก</div><div class="v" id="bmr">–</div></div>
+        <div class="stat"><div class="k">TDEE ใช้จริงต่อวัน</div><div class="v" id="tdee">–</div></div>
+        <div class="stat"><div class="k">BMI ตอนนี้ → เป้า</div><div class="v" id="bmi">–</div></div>
+        <div class="stat"><div class="k" id="delta-k">ขาดต่อวัน</div><div class="v" id="delta">–</div></div>
+      </div>
+      <div class="macro" id="macro"></div>
+      <div id="warns"></div>
+      <div class="actions">
+        <button type="button" id="save">บันทึกเป็นแผนของฉัน</button>
+        <span id="save-msg" class="sub" style="font-size:14px"></span>
+      </div>
+    </section>
+  </div>
+
+  <details class="card">
+    <summary>ดูวิธีคำนวณด้วยตัวเลขของคุณ</summary>
+    <div class="how" id="how"></div>
+  </details>
+  <p class="note">ผลลัพธ์เป็นค่าประมาณสำหรับผู้ใหญ่สุขภาพทั่วไป ไม่เหมาะกับเด็ก หญิงตั้งครรภ์หรือให้นมบุตร และผู้มีโรคประจำตัว ควรปรึกษาแพทย์หรือนักโภชนาการ</p>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+{
+FT.nav('calories');
+const $ = id => document.getElementById(id);
+const RATES = { lose: [0.25, 0.5, 0.75, 1], gain: [0.25, 0.5] };
+const EXAMPLE = { sex: 'm', age: 30, h: 170, w: 80, tw: 70, act: 1.375, rate: 0.5 };
+
+const plan = FT.load(FT.KEYS.plan, null);
+let inp = Object.assign({}, plan ? plan.inp : EXAMPLE);
+let isExample = !plan;
+let confirmReplace = false;
+
+$('act').innerHTML = FT.ACTIVITY.map(a => '<option value="' + a.f + '">' + a.label + ' (×' + a.f + ')</option>').join('');
+
+function fill() {
+  document.querySelector('input[name=sex][value=' + inp.sex + ']').checked = true;
+  for (const k of ['age', 'h', 'w', 'tw']) $(k).value = inp[k];
+  $('act').value = String(inp.act);
+}
+function read() {
+  inp.sex = document.querySelector('input[name=sex]:checked').value;
+  for (const k of ['age', 'h', 'w', 'tw']) inp[k] = parseFloat($(k).value);
+  inp.act = parseFloat($('act').value);
+}
+
+function rateButtons(goal) {
+  const list = RATES[goal] || [];
+  if (list.length && !list.includes(inp.rate)) inp.rate = list.includes(0.5) ? 0.5 : list[0];
+  $('rate-f').style.display = list.length ? '' : 'none';
+  $('rate-l').textContent = goal === 'gain' ? 'ความเร็วที่อยากเพิ่ม' : 'ความเร็วที่อยากลด';
+  $('rate').innerHTML = list.map(v => '<label><input type="radio" name="rate" value="' + v + '"' + (v === inp.rate ? ' checked' : '') + '><span>' + v + ' kg/สัปดาห์</span></label>').join('');
+}
+
+const MSG = { age: 'อายุ 18–80 ปี', h: 'ส่วนสูง 120–230 cm', w: 'น้ำหนัก 30–300 kg', tw: 'น้ำหนัก 30–300 kg' };
+let last = null;
+function render() {
+  read();
+  const goal0 = Math.abs(inp.tw - inp.w) < 0.5 ? 'keep' : inp.tw < inp.w ? 'lose' : 'gain';
+  rateButtons(goal0);
+  const r = FT.calc(inp);
+  last = r;
+  for (const k in MSG) $('e-' + k).textContent = r.errors.includes(k) ? MSG[k] : '';
+  $('example').style.display = isExample ? '' : 'none';
+  if (r.errors.length) {
+    for (const id of ['target', 'bmr', 'tdee', 'bmi', 'delta']) $(id).textContent = '–';
+    $('goal').textContent = 'กรอกข้อมูลให้ครบและอยู่ในช่วงที่กำหนด';
+    $('macro').innerHTML = ''; $('warns').innerHTML = ''; $('how').innerHTML = '';
+    $('save').disabled = true;
+    return;
+  }
+  $('save').disabled = !!r.blocked;
+  $('target').textContent = FT.fmt0(r.target);
+  $('bmr').innerHTML = FT.fmt0(r.bmr) + ' <span class="u">kcal</span>';
+  $('tdee').innerHTML = FT.fmt0(r.tdee) + ' <span class="u">kcal</span>';
+  $('bmi').textContent = FT.fmt1(r.bmiNow) + ' → ' + FT.fmt1(r.bmiTarget);
+  const d = r.target - r.tdee;
+  $('delta-k').textContent = d < 0 ? 'ขาดต่อวัน' : d > 0 ? 'เกินต่อวัน' : 'ส่วนต่างต่อวัน';
+  $('delta').innerHTML = FT.fmt0(Math.abs(d)) + ' <span class="u">kcal</span>';
+
+  if (r.goal === 'keep') $('goal').textContent = 'คงน้ำหนัก · กินประมาณเท่า TDEE';
+  else {
+    const eta = new Date(); eta.setDate(eta.getDate() + Math.round(r.weeks * 7));
+    const verb = r.goal === 'lose' ? 'ลด' : 'เพิ่ม';
+    $('goal').textContent = r.rate > 0
+      ? verb + ' ' + FT.fmt1(Math.abs(inp.tw - inp.w)) + ' kg · สัปดาห์ละ ' + r.rate.toFixed(2).replace(/0$/, '') + ' kg · ~' + Math.ceil(r.weeks) + ' สัปดาห์ (ถึงเป้า ~' + FT.thDate(eta) + ')'
+      : verb + 'ด้วยการคุมอาหารอย่างเดียวไม่ได้ ดูคำแนะนำด้านล่าง';
+  }
+
+  const tot = r.protein * 4 + r.fat * 9 + r.carb * 4;
+  const M = [['โปรตีน', r.protein, 4, '#ff8a6b'], ['ไขมัน', r.fat, 9, '#f5b82e'], ['คาร์บ', r.carb, 4, '#7fb2ff']];
+  $('macro').innerHTML = M.map(m => '<span>' + m[0] + '</span><span class="b"><i style="width:' + Math.round(m[1] * m[2] / tot * 100) + '%;background:' + m[3] + '"></i></span><span class="g">' + FT.fmt0(m[1]) + ' g</span>').join('');
+
+  $('warns').innerHTML = r.warns.map(w => '<p class="msg' + (w.t === 'err' ? ' err' : '') + '">' + w.m + '</p>').join('');
+
+  const sexC = inp.sex === 'm' ? '+ 5' : '− 161';
+  const actF = inp.act;
+  $('how').innerHTML =
+    '<p><b>1. BMR</b> (สูตร Mifflin-St Jeor)<br><code>10×' + inp.w + ' + 6.25×' + inp.h + ' − 5×' + inp.age + ' ' + sexC + ' = ' + FT.fmt0(r.bmr) + ' kcal</code></p>' +
+    '<p><b>2. TDEE</b> = BMR × ระดับกิจกรรม<br><code>' + FT.fmt0(r.bmr) + ' × ' + actF + ' = ' + FT.fmt0(r.tdee) + ' kcal</code></p>' +
+    (r.goal === 'keep' ? '<p><b>3.</b> น้ำหนักเป้าหมายใกล้เคียงปัจจุบัน จึงตั้งเป้าเท่ากับ TDEE</p>' :
+    '<p><b>3. ส่วนต่างต่อวัน</b> = kg ต่อสัปดาห์ × 7,700 ÷ 7<br><code>' + r.rate.toFixed(2) + ' × 7,700 ÷ 7 = ' + FT.fmt0(r.rate * 7700 / 7) + ' kcal</code></p>' +
+    '<p><b>4. เป้าต่อวัน</b> = TDEE ' + (r.goal === 'lose' ? '−' : '+') + ' ส่วนต่าง = <code>' + FT.fmt0(r.target) + ' kcal</code> (ขั้นต่ำที่ยอมให้ ' + FT.fmt0(r.floor) + ' kcal)</p>') +
+    '<p><b>5. สารอาหาร</b> โปรตีน ' + (r.goal === 'lose' ? '1.8 g × น้ำหนักเป้าหมาย' : '1.6 g × น้ำหนักตัว') + ' · ไขมัน 25% ของแคล ÷ 9 · ที่เหลือเป็นคาร์บ ÷ 4</p>';
+  if (!confirmReplace) $('save-msg').textContent = '';
+}
+
+document.getElementById('f').addEventListener('input', e => {
+  if (e.target.name === 'rate') inp.rate = parseFloat(e.target.value);
+  isExample = false; confirmReplace = false; $('save').textContent = 'บันทึกเป็นแผนของฉัน';
+  render();
+});
+document.getElementById('f').addEventListener('submit', e => e.preventDefault());
+
+$('save').addEventListener('click', () => {
+  if (!last || last.errors.length || last.blocked) return;
+  const old = FT.load(FT.KEYS.plan, null);
+  if (old && !confirmReplace) {
+    confirmReplace = true;
+    $('save').textContent = 'ยืนยันแทนแผนเดิม';
+    $('save-msg').textContent = 'มีแผนเดิมที่เริ่มสัปดาห์ ' + FT.thDate(FT.fromISO(old.startDate)) + ' กราฟน้ำหนักจะเริ่มนับใหม่จากแผนนี้';
+    return;
+  }
+  const p = { inp: Object.assign({}, inp), res: { goal: last.goal, rate: last.rate, target: last.target, bmr: last.bmr, tdee: last.tdee, floor: last.floor, protein: last.protein, fat: last.fat, carb: last.carb }, startDate: FT.toISO(FT.weekStart(new Date())), startWeight: inp.w, lineRate: last.rate, savedAt: Date.now() };
+  confirmReplace = false;
+  $('save').textContent = 'บันทึกเป็นแผนของฉัน';
+  $('save-msg').innerHTML = FT.save(FT.KEYS.plan, p) ? 'บันทึกแล้ว · <a href="weight.html" style="color:#fff">ไปบันทึกน้ำหนัก</a>' : 'บันทึกไม่ได้ เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล';
+});
+
+fill();
+rateButtons(Math.abs(inp.tw - inp.w) < 0.5 ? 'keep' : inp.tw < inp.w ? 'lose' : 'gain');
+render();
+}
+</script>
+</body>
+</html>
