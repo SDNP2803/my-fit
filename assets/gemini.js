@@ -14,7 +14,8 @@ window.Gemini = (function () {
   function explain(status, body) {
     const m = (body && body.error && (body.error.message || body.error.status)) || '';
     if (/API key not valid|API_KEY_INVALID/i.test(m)) return new GeminiError('API key ไม่ถูกต้อง ลองคัดลอกใหม่จาก Google AI Studio', 'key');
-    if (status === 403) return new GeminiError('key นี้ไม่มีสิทธิ์ใช้งานจากเว็บนี้ (ถ้าจำกัดโดเมนไว้ ให้เช็กว่าใส่ https://sdnp2803.github.io/* แล้ว)', 'forbidden');
+    if (status === 401) return new GeminiError('Google ไม่รับ key นี้ (401) ลองคัดลอก key ใหม่ทั้งหมด หรือลบแล้วสร้าง key ใหม่ใน AI Studio', 'key');
+    if (status === 403) return new GeminiError('key นี้ไม่มีสิทธิ์ใช้ Gemini API (403) ลองสร้าง key ใหม่ใน AI Studio', 'forbidden');
     if (status === 429) return new GeminiError('ใช้ครบโควตาแล้ว รอสักพัก (โควตารายวันรีเซ็ตทุกวัน) หรือกรอกเองไปก่อน', 'quota');
     if (status >= 500) return new GeminiError('ระบบ Gemini ไม่ว่างชั่วคราว ลองใหม่อีกครั้ง', 'busy');
     if (status === 404) return new GeminiError('ไม่พบโมเดลนี้ ลองกด "ทดสอบ key" ในตั้งค่า AI เพื่อเลือกโมเดลใหม่', 'model');

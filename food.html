@@ -143,15 +143,15 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(-
       <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500">วิธีสร้าง API key (ประมาณ 5 นาที)</summary>
       <ol class="steps">
         <li>เปิด <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> แล้วล็อกอินด้วยบัญชี Google ของคุณเอง</li>
-        <li>กด <b>Create API key</b> (ถ้าถามโปรเจกต์ ให้สร้างใหม่หรือเลือกอันที่มี) แล้วกดคัดลอก key ที่ขึ้นต้นด้วย <code>AIza…</code></li>
+        <li>กด <b>Create API key</b> (ถ้าถามโปรเจกต์ ให้สร้างใหม่หรือเลือกอันที่มี) แล้วกด <b>Copy key</b> (key แบบใหม่ขึ้นต้นด้วย <code>AQ.</code>)</li>
         <li>วาง key ในช่องด้านล่าง แล้วกด <b>ทดสอบและบันทึก</b></li>
-        <li><b>แนะนำมาก:</b> จำกัดให้ key ใช้ได้เฉพาะเว็บนี้ ถ้า key หลุด คนอื่นเอาไปใช้ไม่ได้ ในหน้า API keys ของ AI Studio กดชื่อ key ไปที่ Google Cloud Console → <b>Application restrictions</b> เลือก <b>Websites</b> → เพิ่ม <code>https://sdnp2803.github.io/*</code> → Save (มีผลภายในไม่กี่นาที)</li>
+        <li>key แบบใหม่ (<code>AQ.</code>) ถูกจำกัดให้ใช้กับ Gemini API อย่างเดียวอยู่แล้ว และ Google ระงับ key ที่ตรวจพบว่าหลุดให้อัตโนมัติ · <b>อย่าส่ง key ในแชต อีเมล หรือภาพหน้าจอ</b> ถ้าเผลอส่งไป ให้กด Delete key ใน AI Studio แล้วสร้างใหม่</li>
         <li>ต้องใส่ key ใหม่ในแต่ละเครื่องของตัวเอง เพราะ key ไม่ซิงก์ขึ้นคลาวด์เพื่อความปลอดภัย</li>
       </ol>
       <p class="note">แพ็กเกจฟรีของ Google อาจมีคนของ Google อ่านข้อมูลที่ส่งไปเพื่อปรับปรุงบริการ อย่าให้มีหน้าคนหรือเอกสารส่วนตัวในรูป เว็บนี้ย่อรูปและลบข้อมูลแฝง เช่น GPS ก่อนส่งให้แล้ว และไม่เก็บรูปไว้ เก็บแค่ตัวเลข</p>
     </details>
     <div class="keyrow" style="margin-top:10px">
-      <input type="password" id="key" placeholder="AIza…" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+      <input type="password" id="key" placeholder="AQ.…" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
       <button type="button" id="showkey">แสดง</button>
       <button type="button" class="primary" id="testkey">ทดสอบและบันทึก</button>
       <button type="button" id="delkey">ลบ key</button>
@@ -360,13 +360,14 @@ function renderAI(msg, bad) {
     : k ? 'มี key แล้ว (…' + E(k.slice(-4)) + ') · โมเดล: ' + E(Gemini.model || 'เลือกอัตโนมัติตอนใช้งานครั้งแรก') : 'ยังไม่ได้ใส่ key';
   $('howto').open = !k;
   $('key').value = '';
-  $('key').placeholder = k ? 'มี key แล้ว · วาง key ใหม่ถ้าต้องการเปลี่ยน' : 'AIza…';
+  $('key').placeholder = k ? 'มี key แล้ว · วาง key ใหม่ถ้าต้องการเปลี่ยน' : 'AQ.…';
 }
 $('showkey').onclick = () => { const k = $('key'); k.type = k.type === 'password' ? 'text' : 'password'; $('showkey').textContent = k.type === 'password' ? 'แสดง' : 'ซ่อน'; };
 $('testkey').onclick = async () => {
   const k = $('key').value.trim() || Gemini.key;
   if (!k) { renderAI('วาง key ก่อน', true); return; }
-  if (!/^[A-Za-z0-9_\-]{20,}$/.test(k)) { renderAI('รูปแบบ key ไม่ถูกต้อง ต้องคัดลอกมาทั้งหมด ไม่มีช่องว่าง', true); return; }
+  // key แบบใหม่ขึ้นต้น AQ. (มีจุด) แบบเก่าขึ้นต้น AIza · เช็กแค่ว่าไม่มีช่องว่างและยาวพอ ให้ Google เป็นคนตัดสินว่าใช้ได้ไหม
+  if (/\s/.test(k) || k.length < 20) { renderAI('รูปแบบ key ไม่ถูกต้อง ต้องคัดลอกมาทั้งหมด ไม่มีช่องว่าง', true); return; }
   $('testkey').disabled = true; $('ai-status').textContent = 'กำลังทดสอบ…';
   try {
     const { names, pick } = await Gemini.testKey(k);

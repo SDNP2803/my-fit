@@ -1,5 +1,6 @@
 /* ไฟล์ CSS กลาง ใช้ร่วมกันทุกหน้า: สี ฟอนต์ เมนู และชิ้นส่วนที่ใช้ซ้ำ */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101214);--ink:light-dark(#14171b,#eef0f2);--mute:light-dark(#5c636c,#9aa3ad);--line:light-dark(#e3e6ea,#2a2f35);--card:light-dark(#f4f5f7,#1a1d21);--work:#e2462f;--rest:#1e66d0;--prep:#f5b82e;--idle:#1c2026;--ok:light-dark(#1d7a4c,#5fd39a);--bad:light-dark(#c0392b,#ff8a7a);--warnbg:light-dark(#fff4dc,#3a2e12)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101214);--ink:light-dark(#14171b,#eef0f2);--mute:light-dark(#5c636c,#9aa3ad);--line:light-dark(#e3e6ea,#2a2f35);--card:light-dark(#f4f5f7,#1a1d21);--work:#e2462f;--rest:#1e66d0;--prep:#f5b82e;--idle:#1c2026;--ok:light-dark(#1d7a4c,#5fd39a);--bad:light-dark(#c0392b,#ff8a7a);--warnbg:light-dark(#fff4dc,#3a2e12);--sel:light-dark(#1c2026,#eef0f2);--sel-ink:light-dark(#ffffff,#14171b)}
+/* --sel = สีของสิ่งที่ถูกเลือก: เข้มในโหมดสว่าง, สว่างในโหมดมืด */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -13,10 +14,10 @@ h2{font-size:20px;margin:0 0 12px;font-weight:500}
 .nav .links{display:flex;flex-wrap:wrap;gap:4px}
 .nav .links a{text-decoration:none;padding:8px 14px;border-radius:10px;color:var(--mute);min-height:40px;display:inline-flex;align-items:center}
 .nav .links a:hover{background:var(--card);color:var(--ink)}
-.nav .links a[aria-current=page]{background:var(--idle);color:#fff}
+.nav .links a[aria-current=page]{background:var(--sel);color:var(--sel-ink)}
 .acct{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 .acct button{min-height:40px;padding:0 14px;font-size:14px;border-radius:10px}
-.acct .av{width:32px;height:32px;border-radius:50%;background:var(--idle);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:500;flex:none}
+.acct .av{width:32px;height:32px;border-radius:50%;background:var(--sel);color:var(--sel-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:500;flex:none}
 .acct .st{white-space:nowrap}.acct .st.ok{color:var(--ok)}.acct .st.bad{color:var(--bad)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--idle);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:min(92vw,520px);z-index:10;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 
@@ -35,8 +36,7 @@ h2{font-size:20px;margin:0 0 12px;font-weight:500}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 input:where(:not([type=checkbox]):not([type=radio])),select{font:inherit;font-size:16px;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
 button,.btn{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-button.primary,.btn.primary{background:var(--idle);color:#fff;border-color:var(--idle);font-weight:500}
-:root:not([data-theme=light]) button.primary{border-color:#3a414a}
+button.primary,.btn.primary{background:var(--sel);color:var(--sel-ink);border-color:var(--sel);font-weight:500}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #5b9dff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
 
@@ -44,7 +44,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .seg label{flex:1 1 0;cursor:pointer}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);white-space:nowrap;font-size:15px}
-.seg input:checked+span{background:var(--idle);color:#fff;border-color:var(--idle)}
+.seg input:checked+span{background:var(--sel);color:var(--sel-ink);border-color:var(--sel);font-weight:500}
 .seg input:focus-visible+span{outline:3px solid #5b9dff;outline-offset:2px}
 
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
