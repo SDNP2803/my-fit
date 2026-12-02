@@ -170,6 +170,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
         <button type="button" id="showkey">แสดง</button>
         <button type="button" class="primary" id="testkey">ทดสอบและบันทึก</button>
         <button type="button" id="cancelkey" hidden>ยกเลิก</button>
+        <button type="button" id="forcekey" hidden>บันทึก key โดยไม่ทดสอบ</button>
       </div>
     </div>
   </section>
@@ -420,14 +421,29 @@ $('testkey').onclick = async () => {
   if (!k) { renderAI('วาง key ก่อน', true); return; }
   // key แบบใหม่ขึ้นต้น AQ. (มีจุด) แบบเก่าขึ้นต้น AIza · เช็กแค่ว่าไม่มีช่องว่างและยาวพอ ให้ Google เป็นคนตัดสินว่าใช้ได้ไหม
   if (/\s/.test(k) || k.length < 20) { renderAI('รูปแบบ key ไม่ถูกต้อง ต้องคัดลอกมาทั้งหมด ไม่มีช่องว่าง', true); return; }
-  $('testkey').disabled = true; $('ai-status').textContent = 'กำลังทดสอบ key และหาโมเดลที่ใช้ฟรีได้…';
+  $('testkey').disabled = true; $('forcekey').hidden = true;
+  const t0 = Date.now(); let step = 'กำลังทดสอบ…';
+  const show = () => { $('ai-status').textContent = step + ' (' + Math.round((Date.now() - t0) / 1000) + ' วิ)'; };
+  const clock = setInterval(show, 1000); show();
   try {
-    const { list, pick } = await Gemini.testKey(k);
+    const { list, pick } = await Gemini.testKey(k, m => { step = m; show(); });
     Gemini.setKey(k); Gemini.setModel(''); Gemini.remember(list, pick);
     editingKey = false; $('key').value = '';
     renderAI('ใช้งานได้ ✓ เลือกโมเดล ' + pick + ' ให้อัตโนมัติ');
-  } catch (err) { $('key').value = k; $('ai-status').innerHTML = '<span style="color:var(--bad)">' + E(err.message) + '</span>'; }
+  } catch (err) {
+    $('key').value = k;
+    $('ai-status').innerHTML = '<span style="color:var(--bad)">' + E(err.message) + '</span>' +
+      (err.status ? '<br><small>รหัสจาก Google: ' + E(err.status) + (err.raw && err.raw.error && err.raw.error.status ? ' ' + E(err.raw.error.status) : '') + '</small>' : '');
+    // เน็ตหรือ Google มีปัญหาชั่วคราว (ไม่ใช่ key ผิด) → ให้บันทึก key ไว้ก่อน แล้วลองตอนใช้งานจริง
+    $('forcekey').hidden = !['timeout', 'network', 'busy', 'quota'].includes(err.code);
+  }
+  clearInterval(clock);
   $('testkey').disabled = false; renderComposer();
+};
+$('forcekey').onclick = () => {
+  const k = $('key').value.trim(); if (!k) return;
+  Gemini.setKey(k); Gemini.setModel(''); editingKey = false; $('key').value = ''; $('forcekey').hidden = true;
+  renderAI('บันทึก key แล้ว (ยังไม่ได้ทดสอบ) ระบบจะลองหาโมเดลให้ตอนกด "ให้ AI คำนวณ" ครั้งแรก'); renderComposer();
 };
 $('model').onchange = e => { Gemini.setModel(e.target.value); renderAI(e.target.value ? 'ใช้ ' + e.target.value + ' เท่านั้น (ไม่สลับรุ่นเองเมื่อโควตาเต็ม)' : 'ใช้แบบอัตโนมัติ'); };
 $('delkey').onclick = () => { Gemini.setKey(''); Gemini.setModel(''); editingKey = false; renderAI('ลบ key ออกจากเครื่องนี้แล้ว'); renderComposer(); };

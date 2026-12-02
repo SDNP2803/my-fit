@@ -21,24 +21,32 @@ window.Gemini = (function () {
     if (status === 404) return new GeminiError('ไม่พบโมเดลนี้ ลองกด "ทดสอบ key" ในตั้งค่า AI เพื่อเลือกโมเดลใหม่', 'model');
     return new GeminiError('เรียก AI ไม่สำเร็จ (' + status + ') ' + m, 'other');
   }
-  async function call(path, key, body) {
-    let res;
+  // ทุกคำขอมีเวลารอสูงสุด ถ้า Google ไม่ตอบ จะได้ไม่ค้างเงียบ ๆ
+  async function call(path, key, body, timeoutMs = 30000) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    let res, data = null;
     try {
       res = await fetch(BASE + path, {
         method: body ? 'POST' : 'GET',
         headers: Object.assign({ 'x-goog-api-key': key }, body ? { 'Content-Type': 'application/json' } : {}),
-        body: body ? JSON.stringify(body) : undefined
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctl.signal
       });
-    } catch (e) { throw new GeminiError('เชื่อมต่อ Gemini ไม่ได้ เช็กอินเทอร์เน็ต', 'network'); }
-    let data = null;
-    try { data = await res.json(); } catch (e) {}
+      try { data = await res.json(); } catch (e) {}
+    } catch (e) {
+      clearTimeout(timer);
+      if (e.name === 'AbortError') throw new GeminiError('Google ไม่ตอบกลับภายใน ' + Math.round(timeoutMs / 1000) + ' วินาที อาจเป็นเพราะเน็ตช้า หรือมีส่วนเสริม/โปรแกรมป้องกันไวรัสบล็อก googleapis.com', 'timeout');
+      throw new GeminiError('เชื่อมต่อ Gemini ไม่ได้ อาจไม่มีเน็ต หรือมีส่วนเสริม/โปรแกรมป้องกันไวรัสบล็อก googleapis.com', 'network');
+    }
+    clearTimeout(timer);
     if (!res.ok) { const err = explain(res.status, data); err.status = res.status; err.raw = data; throw err; }
     return data;
   }
 
   // ---------- รายชื่อโมเดล: เลือก Flash รุ่นล่าสุดที่เป็นรุ่นเสถียร ----------
   async function listModels(key) {
-    const data = await call('/models?pageSize=1000', key);
+    const data = await call('/models?pageSize=1000', key, null, 20000);
     return (data.models || [])
       .filter(m => (m.supportedGenerationMethods || ['generateContent']).includes('generateContent'))
       .map(m => m.name.replace(/^models\//, ''));
@@ -182,24 +190,26 @@ window.Gemini = (function () {
         }
       }
       // โหมดอัตโนมัติ: โควตาเต็ม / ไม่มีแบบฟรี / ไม่มีสิทธิ์ / ไม่พบโมเดล → ลองรุ่นถัดไป
-      if (chosen || !['quota', 'model', 'forbidden', 'busy'].includes(lastErr && lastErr.code)) throw lastErr;
+      if (chosen || !['quota', 'model', 'forbidden', 'busy', 'timeout'].includes(lastErr && lastErr.code)) throw lastErr;
     }
     throw lastErr;
   }
 
   // ทดสอบ key: ดึงรายชื่อโมเดล แล้วลองส่งข้อความสั้น ๆ ทีละรุ่น จนเจอรุ่นที่ใช้ได้จริง (ฟรีตามโควตา)
-  async function testKey(key) {
+  async function testKey(key, onStep = () => {}) {
+    onStep('กำลังตรวจ key และดึงรายชื่อโมเดล…');
     const names = await listModels(key);
     if (!names.length) throw new GeminiError('key ใช้ได้ แต่ไม่พบโมเดลที่ใช้งานได้', 'model');
     const list = candidates(names);
     let lastErr = null;
-    for (const m of list) {
+    for (const [n, m] of list.entries()) {
+      onStep('key ใช้ได้ ✓ กำลังลองโมเดล ' + m + ' (' + (n + 1) + '/' + list.length + ')…');
       try {
-        await call('/models/' + encodeURIComponent(m) + ':generateContent', key, { contents: [{ role: 'user', parts: [{ text: 'ตอบคำว่า ok' }] }] });
+        await call('/models/' + encodeURIComponent(m) + ':generateContent', key, { contents: [{ role: 'user', parts: [{ text: 'ตอบคำว่า ok' }] }] }, 25000);
         return { names, list, pick: m };
       } catch (e) {
         lastErr = e;
-        if (!['quota', 'model', 'forbidden', 'busy'].includes(e.code)) throw e;
+        if (!['quota', 'model', 'forbidden', 'busy', 'timeout'].includes(e.code)) throw e;
       }
     }
     throw lastErr || new GeminiError('ไม่มีโมเดลไหนใช้ได้ตอนนี้', 'model');
@@ -210,7 +220,7 @@ window.Gemini = (function () {
     setKey: v => { set(LS.key, v); set(LS.mode, ''); set(LS.auto, ''); set(LS.list, ''); },
     get model() { return get(LS.model); }, setModel: v => set(LS.model, v),          // '' = อัตโนมัติ
     get autoModel() { return get(LS.auto); },
-    remember: (list, pick) => { set(LS.list, JSON.stringify(list)); set(LS.auto, pick); },
+    remember: (list, pick) => { set(LS.list, JSON.stringify(list || [])); set(LS.auto, pick || ''); },
     get models() { try { return JSON.parse(get(LS.list) || '[]'); } catch (e) { return []; } },
     testKey, analyze, shrinkImage, pickDefault, GeminiError
   };
