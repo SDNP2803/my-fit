@@ -5,7 +5,7 @@
      และลองรูปแบบคำสั่งหลายแบบจนกว่าจะใช้ได้                                        */
 window.Gemini = (function () {
   const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-  const LS = { key: 'ft-gemini-key', model: 'ft-gemini-model', mode: 'ft-gemini-mode' };
+  const LS = { key: 'ft-gemini-key', model: 'ft-gemini-model', mode: 'ft-gemini-mode', list: 'ft-gemini-models', auto: 'ft-gemini-auto' };
   const get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const set = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
 
@@ -45,13 +45,17 @@ window.Gemini = (function () {
   }
   const SKIP = /lite|image|tts|live|audio|embed|transcribe|translate|omni|veo|lyria|imagen|robotics|computer|learnlm|gemma|aqa|exp/i;
   const ver = n => { const m = n.match(/(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
-  function pickDefault(names) {
-    const flash = names.filter(n => /flash/i.test(n) && !SKIP.test(n));
-    const stable = flash.filter(n => !/preview/i.test(n));
-    const pool = stable.length ? stable : flash;
-    pool.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
-    return pool[0] || names[0] || '';
+  // ลำดับโมเดลที่จะลอง: Flash รุ่นเสถียร (ใหม่→เก่า) → Flash-Lite (โควตาฟรีมักเยอะกว่า) → รุ่น preview
+  const SKIP_LITE = new RegExp(SKIP.source.replace('lite|', ''), 'i');
+  function candidates(names) {
+    const by = arr => arr.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
+    const ok = names.filter(n => /flash/i.test(n) && !SKIP_LITE.test(n));
+    const flash = by(ok.filter(n => !/lite/i.test(n) && !/preview/i.test(n)));
+    const lite = by(ok.filter(n => /lite/i.test(n) && !/preview/i.test(n)));
+    const prev = by(ok.filter(n => /preview/i.test(n)));
+    return flash.slice(0, 3).concat(lite.slice(0, 2), prev.slice(0, 1));
   }
+  const pickDefault = names => candidates(names)[0] || names[0] || '';
 
   // ---------- รูป: ย่อให้ยาวสุด 1024px แล้วสร้าง JPEG ใหม่ (ข้อมูลแฝงอย่าง GPS หายไปด้วย) ----------
   function shrinkImage(file, max = 1024) {
@@ -144,8 +148,12 @@ window.Gemini = (function () {
   async function analyze(history) {
     const key = get(LS.key);
     if (!key) throw new GeminiError('ยังไม่ได้ใส่ API key (ดูส่วน "ตั้งค่า AI" ด้านล่าง)', 'nokey');
-    let model = get(LS.model);
-    if (!model) { model = pickDefault(await listModels(key)); set(LS.model, model); }
+    const chosen = get(LS.model);                     // '' = อัตโนมัติ
+    let list = [];
+    try { list = JSON.parse(get(LS.list) || '[]'); } catch (e) {}
+    if (!chosen && !list.length) { list = candidates(await listModels(key)); set(LS.list, JSON.stringify(list)); }
+    const auto = get(LS.auto);
+    const models = chosen ? [chosen] : (auto ? [auto] : []).concat(list.filter(m => m !== auto));
 
     const build = () => ({
       systemInstruction: { parts: [{ text: SYSTEM }] },
@@ -154,33 +162,56 @@ window.Gemini = (function () {
         : { role: 'user', parts: [].concat(h.img ? [{ inlineData: { mimeType: h.img.mime, data: h.img.b64 } }] : [], [{ text: h.text || 'ประเมินอาหารในรูปนี้' }]) })
     });
 
+    if (!models.length) throw new GeminiError('ไม่พบโมเดล Gemini ที่ใช้ได้ ลองกด "ทดสอบ key" ใหม่', 'model');
     const known = get(LS.mode);
     const order = known ? [known].concat(ORDER.filter(x => x !== known)) : ORDER;
     let lastErr;
-    for (const mode of order) {
-      const body = build(); MODES[mode](body);
-      try {
-        const out = parseAnswer(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body));
-        set(LS.mode, mode);
-        return out;
-      } catch (e) {
-        lastErr = e;
-        // ลองรูปแบบถัดไปเฉพาะกรณีที่ Google ไม่รับรูปแบบคำขอ (400) หรืออ่านคำตอบไม่ได้
-        if (!(e.status === 400 && e.code !== 'key') && e.code !== 'parse') throw e;
+    for (const model of models) {
+      for (const mode of order) {
+        const body = build(); MODES[mode](body);
+        try {
+          const out = parseAnswer(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body));
+          set(LS.mode, mode);
+          if (!chosen) set(LS.auto, model);
+          out.model = model;
+          return out;
+        } catch (e) {
+          lastErr = e;
+          // ลองรูปแบบถัดไปเฉพาะกรณีที่ Google ไม่รับรูปแบบคำขอ (400) หรืออ่านคำตอบไม่ได้
+          if (!(e.status === 400 && e.code !== 'key') && e.code !== 'parse') break;
+        }
       }
+      // โหมดอัตโนมัติ: โควตาเต็ม / ไม่มีแบบฟรี / ไม่มีสิทธิ์ / ไม่พบโมเดล → ลองรุ่นถัดไป
+      if (chosen || !['quota', 'model', 'forbidden', 'busy'].includes(lastErr && lastErr.code)) throw lastErr;
     }
     throw lastErr;
   }
 
+  // ทดสอบ key: ดึงรายชื่อโมเดล แล้วลองส่งข้อความสั้น ๆ ทีละรุ่น จนเจอรุ่นที่ใช้ได้จริง (ฟรีตามโควตา)
   async function testKey(key) {
     const names = await listModels(key);
     if (!names.length) throw new GeminiError('key ใช้ได้ แต่ไม่พบโมเดลที่ใช้งานได้', 'model');
-    return { names, pick: pickDefault(names) };
+    const list = candidates(names);
+    let lastErr = null;
+    for (const m of list) {
+      try {
+        await call('/models/' + encodeURIComponent(m) + ':generateContent', key, { contents: [{ role: 'user', parts: [{ text: 'ตอบคำว่า ok' }] }] });
+        return { names, list, pick: m };
+      } catch (e) {
+        lastErr = e;
+        if (!['quota', 'model', 'forbidden', 'busy'].includes(e.code)) throw e;
+      }
+    }
+    throw lastErr || new GeminiError('ไม่มีโมเดลไหนใช้ได้ตอนนี้', 'model');
   }
 
   return {
-    get key() { return get(LS.key); }, setKey: v => { set(LS.key, v); set(LS.mode, ''); },
-    get model() { return get(LS.model); }, setModel: v => set(LS.model, v),
+    get key() { return get(LS.key); },
+    setKey: v => { set(LS.key, v); set(LS.mode, ''); set(LS.auto, ''); set(LS.list, ''); },
+    get model() { return get(LS.model); }, setModel: v => set(LS.model, v),          // '' = อัตโนมัติ
+    get autoModel() { return get(LS.auto); },
+    remember: (list, pick) => { set(LS.list, JSON.stringify(list)); set(LS.auto, pick); },
+    get models() { try { return JSON.parse(get(LS.list) || '[]'); } catch (e) { return []; } },
     testKey, analyze, shrinkImage, pickDefault, GeminiError
   };
 })();

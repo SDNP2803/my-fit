@@ -47,14 +47,15 @@
 .items .x{min-height:34px;width:34px;padding:0;font-size:16px}
 .items tfoot td{font-weight:500;border:0;padding:8px 4px;text-align:right}
 .items tfoot td:first-child{text-align:left}
-@media(max-width:600px){
-  .items thead{display:none}
-  .items tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 34px;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
-  .items td{border:0;padding:0}
-  .items td:first-child{grid-column:1/-1}
-  .items td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}
-  .items tfoot tr{grid-template-columns:auto 1fr}
-}
+/* ชื่อรายการเต็มแถวบน ตัวเลข 5 ช่องแถวล่าง (กล่องแคบ อ่านง่ายกว่าตารางแนวนอน) */
+.items thead{display:none}
+.items tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 34px;gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.items td{border:0;padding:0}
+.items td:first-child{grid-column:1/-1}
+.items td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}
+.items td:last-child{align-self:end}
+.items tfoot tr{grid-template-columns:auto 1fr;border:0}
+.items tfoot td:first-child{grid-column:auto}
 /* รายการมื้อ */
 .meal{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
 .meal .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -69,6 +70,9 @@ ol.steps{padding-left:1.3em;line-height:1.8;margin:8px 0}
 ol.steps li{margin-bottom:4px}
 code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(--bg);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
 .keyrow{display:flex;flex-wrap:wrap;gap:8px}
+#composer-card.drop{outline:3px dashed #5b9dff;outline-offset:-6px}
+kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--bg)}
+@media(hover:none){#pastehint{display:none}}
 .keyrow input{flex:1 1 260px}
 </style>
 </head>
@@ -121,10 +125,12 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(-
         <div class="crow">
           <label class="btn" for="file">ถ่าย/เลือกรูป</label>
           <input type="file" id="file" accept="image/*" hidden>
+          <button type="button" id="pastebtn" hidden>วางรูป</button>
           <button type="button" id="manual">กรอกเอง</button>
           <span class="grow"></span>
           <button type="submit" class="primary" id="send">ให้ AI คำนวณ</button>
         </div>
+        <p class="note" id="pastehint" style="margin:0">คัดลอกรูปจากที่ไหนก็ได้ แล้วกด <kbd>Ctrl</kbd>+<kbd>V</kbd> ในหน้านี้ หรือลากรูปมาวางในกล่องนี้</p>
         <p class="err-t" id="c-err" role="alert"></p>
       </form>
     </section>
@@ -137,26 +143,35 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(-
   </div>
 
   <section class="card" id="ai-settings" style="margin-top:20px">
-    <h2>ตั้งค่า AI (Gemini API key ของคุณ)</h2>
-    <p id="ai-status" class="note" style="font-size:15px"></p>
-    <details id="howto">
-      <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500">วิธีสร้าง API key (ประมาณ 5 นาที)</summary>
-      <ol class="steps">
-        <li>เปิด <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> แล้วล็อกอินด้วยบัญชี Google ของคุณเอง</li>
-        <li>กด <b>Create API key</b> (ถ้าถามโปรเจกต์ ให้สร้างใหม่หรือเลือกอันที่มี) แล้วกด <b>Copy key</b> (key แบบใหม่ขึ้นต้นด้วย <code>AQ.</code>)</li>
-        <li>วาง key ในช่องด้านล่าง แล้วกด <b>ทดสอบและบันทึก</b></li>
-        <li>key แบบใหม่ (<code>AQ.</code>) ถูกจำกัดให้ใช้กับ Gemini API อย่างเดียวอยู่แล้ว และ Google ระงับ key ที่ตรวจพบว่าหลุดให้อัตโนมัติ · <b>อย่าส่ง key ในแชต อีเมล หรือภาพหน้าจอ</b> ถ้าเผลอส่งไป ให้กด Delete key ใน AI Studio แล้วสร้างใหม่</li>
-        <li>ต้องใส่ key ใหม่ในแต่ละเครื่องของตัวเอง เพราะ key ไม่ซิงก์ขึ้นคลาวด์เพื่อความปลอดภัย</li>
-      </ol>
-      <p class="note">แพ็กเกจฟรีของ Google อาจมีคนของ Google อ่านข้อมูลที่ส่งไปเพื่อปรับปรุงบริการ อย่าให้มีหน้าคนหรือเอกสารส่วนตัวในรูป เว็บนี้ย่อรูปและลบข้อมูลแฝง เช่น GPS ก่อนส่งให้แล้ว และไม่เก็บรูปไว้ เก็บแค่ตัวเลข</p>
-    </details>
-    <div class="keyrow" style="margin-top:10px">
-      <input type="password" id="key" placeholder="AQ.…" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
-      <button type="button" id="showkey">แสดง</button>
-      <button type="button" class="primary" id="testkey">ทดสอบและบันทึก</button>
-      <button type="button" id="delkey">ลบ key</button>
+    <h2>ตั้งค่า AI (Gemini)</h2>
+    <p id="ai-status" class="note" style="font-size:15px" role="status"></p>
+    <div id="ai-ready" hidden>
+      <label class="field"><span>โมเดลที่ใช้</span><select id="model"></select>
+        <small>แนะนำ "อัตโนมัติ": เว็บเลือก Flash ที่ใช้ฟรีได้กับ key ของคุณ ถ้าโควตาเต็มจะสลับไปรุ่นถัดไปเอง</small></label>
+      <div class="keyrow">
+        <button type="button" id="changekey">เปลี่ยน key</button>
+        <button type="button" id="delkey">ลบ key</button>
+      </div>
     </div>
-    <label class="field" id="model-f" style="margin-top:12px" hidden><span>โมเดลที่ใช้</span><select id="model"></select><small>เลือกให้อัตโนมัติเป็นรุ่น Flash ล่าสุด เปลี่ยนได้ถ้าโควตาเต็มหรือช้า</small></label>
+    <div id="ai-setup">
+      <details id="howto" open>
+        <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500">วิธีสร้าง API key (ประมาณ 5 นาที)</summary>
+        <ol class="steps">
+          <li>เปิด <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> แล้วล็อกอินด้วยบัญชี Google ของคุณเอง</li>
+          <li>กด <b>Create API key</b> (ถ้าถามโปรเจกต์ ให้สร้างใหม่หรือเลือกอันที่มี) แล้วกด <b>Copy key</b> (key แบบใหม่ขึ้นต้นด้วย <code>AQ.</code>)</li>
+          <li>วาง key ในช่องด้านล่าง แล้วกด <b>ทดสอบและบันทึก</b> เว็บจะลองหาโมเดลที่ใช้ฟรีได้ให้เอง</li>
+          <li>key แบบใหม่ถูกจำกัดให้ใช้กับ Gemini API อย่างเดียวอยู่แล้ว และ Google ระงับ key ที่ตรวจพบว่าหลุดให้อัตโนมัติ · <b>อย่าส่ง key ในแชต อีเมล หรือภาพหน้าจอ</b> ถ้าเผลอส่งไป ให้กด Delete key ใน AI Studio แล้วสร้างใหม่</li>
+          <li>ต้องใส่ key ในแต่ละเครื่องของตัวเอง เพราะ key ไม่ซิงก์ขึ้นคลาวด์เพื่อความปลอดภัย</li>
+        </ol>
+        <p class="note">แพ็กเกจฟรีของ Google อาจมีคนของ Google อ่านข้อมูลที่ส่งไปเพื่อปรับปรุงบริการ อย่าให้มีหน้าคนหรือเอกสารส่วนตัวในรูป เว็บนี้ย่อรูปและลบข้อมูลแฝง เช่น GPS ก่อนส่งให้แล้ว และไม่เก็บรูปไว้ เก็บแค่ตัวเลข</p>
+      </details>
+      <div class="keyrow" style="margin-top:10px">
+        <input type="password" id="key" placeholder="AQ.…" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+        <button type="button" id="showkey">แสดง</button>
+        <button type="button" class="primary" id="testkey">ทดสอบและบันทึก</button>
+        <button type="button" id="cancelkey" hidden>ยกเลิก</button>
+      </div>
+    </div>
   </section>
   <p class="note">ตัวเลขจาก AI เป็นค่าประมาณ อาหารที่มีน้ำมันหรือน้ำตาลที่มองไม่เห็นอาจคลาดได้มาก แก้ตัวเลขก่อนบันทึกได้เสมอ</p>
 </main>
@@ -232,7 +247,7 @@ function renderTable() {
   $('table-wrap').hidden = !draft.items;
   if (!draft.items) return;
   $('rows').innerHTML = draft.items.map((it, i) => '<tr><td><input data-i="' + i + '" data-k="name" value="' + E(it.name) + '" aria-label="ชื่อรายการ"></td>' +
-    COLS.map(c => '<td data-l="' + c[1] + '"><input data-i="' + i + '" data-k="' + c[0] + '" type="number" inputmode="decimal" min="0" step="any" value="' + (it[c[0]] || 0) + '" aria-label="' + c[1] + '"></td>').join('') +
+    COLS.map(c => '<td data-l="' + c[1] + (c[0] === 'na' ? ' mg' : c[0] === 'kcal' ? '' : ' g') + '"><input data-i="' + i + '" data-k="' + c[0] + '" type="number" inputmode="decimal" min="0" step="any" value="' + (it[c[0]] || 0) + '" aria-label="' + c[1] + '"></td>').join('') +
     '<td><button type="button" class="x" data-rm="' + i + '" aria-label="ลบรายการ">×</button></td></tr>').join('');
   renderTotal();
 }
@@ -286,13 +301,40 @@ $('cf').addEventListener('submit', async e => {
 });
 $('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('cf').requestSubmit(); });
 
-$('file').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
+// ---------- รับรูป: เลือกไฟล์ / วาง (Ctrl+V) / ลากมาวาง / ปุ่มวางรูป ----------
+async function setImage(f) {
+  if (!f || !/^image\//.test(f.type)) { $('c-err').textContent = 'ต้องเป็นไฟล์รูปภาพ'; return; }
   $('c-err').textContent = '';
   try { img = await Gemini.shrinkImage(f); } catch (err) { $('c-err').textContent = err.message; }
   renderComposer();
+}
+$('file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) setImage(f); });
+// วางรูปจากคลิปบอร์ดได้ทั้งหน้า (ยกเว้นตอนพิมพ์ในช่อง key) · ถ้าคลิปบอร์ดเป็นข้อความ ปล่อยให้วางตามปกติ
+document.addEventListener('paste', e => {
+  if (e.target.id === 'key' || (e.target.closest && e.target.closest('#rows'))) return;
+  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.kind === 'file' && /^image\//.test(i.type));
+  if (!item) return;
+  e.preventDefault();
+  setImage(item.getAsFile());
+  $('composer-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
+const card = $('composer-card');
+['dragenter', 'dragover'].forEach(t => card.addEventListener(t, e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); card.classList.add('drop'); } }));
+['dragleave', 'drop'].forEach(t => card.addEventListener(t, () => card.classList.remove('drop')));
+card.addEventListener('drop', e => { const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); setImage(f); } });
+// ปุ่ม "วางรูป" สำหรับเครื่องที่ไม่มีคีย์บอร์ด (เบราว์เซอร์จะถามสิทธิ์อ่านคลิปบอร์ดครั้งแรก)
+if (navigator.clipboard && navigator.clipboard.read) {
+  $('pastebtn').hidden = false;
+  $('pastebtn').onclick = async () => {
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const t = it.types.find(x => /^image\//.test(x));
+        if (t) { const b = await it.getType(t); return setImage(new File([b], 'paste', { type: t })); }
+      }
+      $('c-err').textContent = 'ในคลิปบอร์ดไม่มีรูป ลองคัดลอกรูปก่อน';
+    } catch (err) { $('c-err').textContent = 'อ่านคลิปบอร์ดไม่ได้ (ไม่ได้อนุญาต) ลองกด Ctrl+V แทน'; }
+  };
+}
 $('rmimg').addEventListener('click', () => { img = null; renderComposer(); });
 $('manual').addEventListener('click', () => {
   if (!draft.items) draft.items = [];
@@ -354,34 +396,41 @@ $('next').onclick = () => shift(1);
 $('today').onclick = () => { day = FT.toISO(new Date()); render(); };
 
 // ---------- ตั้งค่า AI ----------
+// มี key แล้ว → ซ่อนช่องกรอก เหลือแค่ตัวเลือกโมเดลกับปุ่ม · กด "เปลี่ยน key" เพื่อเปิดช่องกรอกอีกครั้ง
+let editingKey = false;
 function renderAI(msg, bad) {
-  const k = Gemini.key;
+  const k = Gemini.key, ready = !!k && !editingKey;
+  $('ai-ready').hidden = !ready;
+  $('ai-setup').hidden = ready;
+  $('cancelkey').hidden = !k;
   $('ai-status').innerHTML = msg ? '<span style="color:var(--' + (bad ? 'bad' : 'ok') + ')">' + E(msg) + '</span>'
-    : k ? 'มี key แล้ว (…' + E(k.slice(-4)) + ') · โมเดล: ' + E(Gemini.model || 'เลือกอัตโนมัติตอนใช้งานครั้งแรก') : 'ยังไม่ได้ใส่ key';
-  $('howto').open = !k;
-  $('key').value = '';
-  $('key').placeholder = k ? 'มี key แล้ว · วาง key ใหม่ถ้าต้องการเปลี่ยน' : 'AQ.…';
+    : k ? 'ใช้ AI ได้ · key …' + E(k.slice(-4)) : 'ยังไม่ได้ใส่ key · ใช้ปุ่ม "กรอกเอง" ได้ระหว่างนี้';
+  if (ready) {
+    const list = Gemini.models, cur = Gemini.model, auto = Gemini.autoModel;
+    const opts = [''].concat(list, cur && !list.includes(cur) ? [cur] : []);
+    $('model').innerHTML = opts.map(m => '<option value="' + E(m) + '"' + (m === cur ? ' selected' : '') + '>' +
+      (m ? E(m) : 'อัตโนมัติ (แนะนำ)' + (auto ? ' · ตอนนี้ใช้ ' + E(auto) : '')) + '</option>').join('');
+  }
 }
 $('showkey').onclick = () => { const k = $('key'); k.type = k.type === 'password' ? 'text' : 'password'; $('showkey').textContent = k.type === 'password' ? 'แสดง' : 'ซ่อน'; };
+$('changekey').onclick = () => { editingKey = true; renderAI(); $('key').focus(); };
+$('cancelkey').onclick = () => { editingKey = false; renderAI(); };
 $('testkey').onclick = async () => {
-  const k = $('key').value.trim() || Gemini.key;
+  const k = $('key').value.trim();
   if (!k) { renderAI('วาง key ก่อน', true); return; }
   // key แบบใหม่ขึ้นต้น AQ. (มีจุด) แบบเก่าขึ้นต้น AIza · เช็กแค่ว่าไม่มีช่องว่างและยาวพอ ให้ Google เป็นคนตัดสินว่าใช้ได้ไหม
   if (/\s/.test(k) || k.length < 20) { renderAI('รูปแบบ key ไม่ถูกต้อง ต้องคัดลอกมาทั้งหมด ไม่มีช่องว่าง', true); return; }
-  $('testkey').disabled = true; $('ai-status').textContent = 'กำลังทดสอบ…';
+  $('testkey').disabled = true; $('ai-status').textContent = 'กำลังทดสอบ key และหาโมเดลที่ใช้ฟรีได้…';
   try {
-    const { names, pick } = await Gemini.testKey(k);
-    Gemini.setKey(k);
-    const cur = names.includes(Gemini.model) ? Gemini.model : pick;
-    Gemini.setModel(cur);
-    $('model').innerHTML = names.filter(n => /gemini/i.test(n)).map(n => '<option' + (n === cur ? ' selected' : '') + '>' + E(n) + '</option>').join('');
-    $('model-f').hidden = false;
-    renderAI('ใช้งานได้ ✓ เลือกโมเดล ' + cur);
-  } catch (err) { renderAI(err.message, true); }
+    const { list, pick } = await Gemini.testKey(k);
+    Gemini.setKey(k); Gemini.setModel(''); Gemini.remember(list, pick);
+    editingKey = false; $('key').value = '';
+    renderAI('ใช้งานได้ ✓ เลือกโมเดล ' + pick + ' ให้อัตโนมัติ');
+  } catch (err) { $('key').value = k; $('ai-status').innerHTML = '<span style="color:var(--bad)">' + E(err.message) + '</span>'; }
   $('testkey').disabled = false; renderComposer();
 };
-$('model').onchange = e => { Gemini.setModel(e.target.value); renderAI('เปลี่ยนโมเดลเป็น ' + e.target.value); };
-$('delkey').onclick = () => { Gemini.setKey(''); Gemini.setModel(''); $('model-f').hidden = true; renderAI('ลบ key ออกจากเครื่องนี้แล้ว'); renderComposer(); };
+$('model').onchange = e => { Gemini.setModel(e.target.value); renderAI(e.target.value ? 'ใช้ ' + e.target.value + ' เท่านั้น (ไม่สลับรุ่นเองเมื่อโควตาเต็ม)' : 'ใช้แบบอัตโนมัติ'); };
+$('delkey').onclick = () => { Gemini.setKey(''); Gemini.setModel(''); editingKey = false; renderAI('ลบ key ออกจากเครื่องนี้แล้ว'); renderComposer(); };
 
 window.addEventListener('ft-data', () => { renderSummary(); renderMeals(); });
 renderAI();

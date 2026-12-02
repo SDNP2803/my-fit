@@ -22,7 +22,7 @@
 
   const K = FT.KEYS;
   const SYNC_MARK = 'ft-sync-uid';   // เครื่องนี้รวมข้อมูลกับบัญชีไหนไปแล้ว
-  let user = null, ready = false, unsubs = [], pending = 0, lastErr = '';
+  let user = null, ready = false, unsubs = [], pending = 0, lastErr = '', authKnown = false;
 
   const userDoc = () => db.collection('users').doc(user.uid);
   
@@ -41,6 +41,7 @@
   }
   function renderAcct() {
     const el = acct(); if (!el) return;
+    if (!authKnown) { el.innerHTML = '<span class="st">กำลังเชื่อมต่อ…</span>'; return; }
     if (!user) {
       el.innerHTML = '<button type="button" id="signin">เข้าสู่ระบบด้วย Google</button>';
       el.querySelector('#signin').onclick = signIn;
@@ -98,8 +99,20 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // ---------- ส่งขึ้นคลาวด์ทุกครั้งที่หน้าเว็บบันทึก ----------
+  // ถ้าบันทึกตอนระบบยังเชื่อมต่อไม่เสร็จ (เพิ่งเปิดหน้า) → จดไว้ก่อน แล้วส่งขึ้นทีหลัง ไม่ให้ข้อมูลหาย
+  const dirty = new Map();            // key → ค่าก่อนแก้ครั้งแรก (ใช้หาว่าอะไรถูกลบ)
   FT.onSave((key, value, prev) => {
-    if (!user || !ready) return;
+    if (!ready) {
+      if ((!authKnown || user) && (FIELDS[key] || COLLS[key]) && !dirty.has(key)) dirty.set(key, prev);
+      return;
+    }
+    push(key, value, prev);
+  });
+  function flushDirty() {
+    dirty.forEach((prev, key) => push(key, FT.load(key, null), prev));
+    dirty.clear();
+  }
+  function push(key, value, prev) {
     if (FIELDS[key]) {
       track(userDoc().set({ [FIELDS[key]]: value, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }));
     } else if (COLLS[key]) {
@@ -112,7 +125,7 @@
       before.forEach((d, id) => { if (!after.has(id)) { batch.delete(col(c).doc(id)); n++; } });
       if (n) track(batch.commit());
     }
-  });
+  }
 
   // ---------- ล็อกอินครั้งแรกบนเครื่องนี้: รวมข้อมูลในเครื่องกับบนคลาวด์ ----------
   // ค่าเดียว: ใช้ตัวที่แก้ล่าสุด · รายการ: รวมกัน ถ้า id ซ้ำใช้ค่าบนคลาวด์
@@ -164,12 +177,13 @@
 
   auth.onAuthStateChanged(async u => {
     unsubs.forEach(f => f()); unsubs = [];
-    user = u; ready = false; lastErr = '';
+    user = u; ready = false; lastErr = ''; authKnown = true;
     renderAcct();
-    if (!u) return;
+    if (!u) { dirty.clear(); return; }
     try {
       if (localStorage.getItem(SYNC_MARK) !== u.uid) await mergeFirstTime();
       ready = true;
+      flushDirty();                  // ส่งสิ่งที่บันทึกไว้ระหว่างรอเชื่อมต่อ ก่อนเริ่มฟังคลาวด์
       listen();
     } catch (e) {
       lastErr = e.message || String(e);
