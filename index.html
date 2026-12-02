@@ -9,11 +9,29 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
 <style>
-.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:end}
-@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero .me{grid-row:span 2}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.hero .me{grid-row:auto}}
 .hero .msg{background:rgba(245,184,46,.18);color:#ffd88a}
 .hero .msg.good{background:rgba(95,211,154,.18);color:#9fe8c2}
 .hero a{color:#fff}
+/* ตัวละคร */
+.me{display:flex;flex-direction:column;align-items:center;text-align:center;background:rgba(255,255,255,.06);border-radius:16px;padding:14px}
+.stage{display:flex;align-items:flex-end;justify-content:center;gap:10px;width:100%;min-height:190px}
+.px{width:120px;height:180px}
+.px.small{width:72px;height:108px;opacity:.85}
+.px.bob{animation:bob 1.2s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.px.bob{animation:none}}
+.stage .lab{font-size:12px;color:#b9c0c8;margin-top:2px}
+.stage .arrow{color:#b9c0c8;font-size:20px;align-self:center}
+.me .bmi{font-size:15px;margin-top:6px}
+.cust{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.cust button{min-height:34px;padding:0 10px;font-size:13px;background:transparent;color:#fff;border-color:rgba(255,255,255,.3);border-radius:9px}
+.food .track{height:12px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;margin:10px 0 6px}
+.food .track i{display:block;height:100%;background:#5fd39a;border-radius:6px}
+.food .track.over i{background:#ff8a6b}
+.food .big{font-size:clamp(56px,8vw,96px)}
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0}
 .tool{display:block;text-decoration:none;background:var(--card);border-radius:18px;padding:18px 20px;border:1px solid transparent}
 .tool:hover{border-color:var(--line)}
@@ -27,10 +45,23 @@
 <nav id="nav"></nav>
 <main class="page">
   <section class="dark hero" aria-live="polite">
-    <div>
-      <div class="sub">เป้าแคลวันนี้</div>
-      <div><span class="big" id="kcal">–</span> <span style="font-size:20px">kcal</span></div>
-      <div id="macros" class="sub" style="margin-top:6px"></div>
+    <div class="me">
+      <div class="stage" id="stage"></div>
+      <div class="bmi" id="bmi"></div>
+      <div class="cust" aria-label="แต่งตัวละคร">
+        <button type="button" data-c="shirt">เสื้อ</button>
+        <button type="button" data-c="hair">ทรงผม</button>
+        <button type="button" data-c="hairColor">สีผม</button>
+        <button type="button" data-c="skin">สีผิว</button>
+      </div>
+    </div>
+    <div class="food">
+      <div class="sub">กินไปแล้ววันนี้</div>
+      <div><span class="big" id="eaten">0</span> <span style="font-size:20px" id="of">kcal</span></div>
+      <div class="track" id="track"><i id="fbar" style="width:0%"></i></div>
+      <div class="sub" id="left"></div>
+      <div id="macros" class="sub" style="margin-top:6px;font-size:14px"></div>
+      <a class="btn" href="food.html" style="margin-top:14px;background:#fff;color:#14171b;border-color:#fff">บันทึกอาหาร</a>
     </div>
     <div>
       <div class="stats" id="stats"></div>
@@ -39,8 +70,9 @@
   </section>
 
   <div class="tools">
-    <a class="tool" href="calories.html"><div class="bar" style="background:#f5b82e"></div><div class="t">คำนวณแคล</div><div class="d">ตั้งเป้าน้ำหนัก ได้แคลต่อวันและสารอาหาร</div></a>
+    <a class="tool" href="food.html"><div class="bar" style="background:#5fd39a"></div><div class="t">บันทึกอาหาร</div><div class="d">ส่งรูปหรือพิมพ์ ให้ AI ช่วยประเมินแคล</div></a>
     <a class="tool" href="weight.html"><div class="bar" style="background:#ff8a6b"></div><div class="t">บันทึกน้ำหนัก</div><div class="d">จดรายสัปดาห์ ดูกราฟเทียบแผน</div></a>
+    <a class="tool" href="calories.html"><div class="bar" style="background:#f5b82e"></div><div class="t">ตั้งเป้าหมาย</div><div class="d">ลด เพิ่ม หรือคงน้ำหนัก ได้แคลต่อวันและสารอาหาร</div></a>
     <a class="tool" href="timer.html"><div class="bar" style="background:#1e66d0"></div><div class="t">จับเวลาเซ็ต</div><div class="d">นับเซ็ต เวลาพัก และเสียงเตือน</div></a>
   </div>
 
@@ -63,27 +95,72 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="assets/firebase-config.js"></script>
 <script src="assets/sync.js"></script>
+<script src="assets/avatar.js"></script>
 <script>
 {
 FT.nav('home');
 const $ = id => document.getElementById(id);
 
+const card = (k, v) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+
+// ----- ตัวละคร 8-bit: รูปร่างตามส่วนสูง/BMI ล่าสุด เทียบกับเป้าหมาย -----
+function avatarLook(plan) {
+  const a = FT.load(FT.KEYS.avatar, null) || {};
+  return {
+    shirt: a.shirt || 0, skin: a.skin || 0, hairColor: a.hairColor || 0,
+    hair: a.hair || (plan && plan.inp.sex === 'f' ? 'long' : 'short')
+  };
+}
+function renderAvatar(plan, latest) {
+  const look = avatarLook(plan);
+  if (!plan) {
+    $('stage').innerHTML = '<div><div class="px bob">' + Avatar.svg(Object.assign({ h: 170, bmi: 22, label: 'ตัวละครตัวอย่าง' }, look)) + '</div></div>';
+    $('bmi').innerHTML = '<a href="calories.html">ตั้งเป้าหมาย</a> เพื่อสร้างตัวละครของคุณ';
+    return;
+  }
+  const h = plan.inp.h, w = latest != null ? latest : plan.inp.w;
+  const bNow = FT.bmi(w, h), bTar = FT.bmi(plan.inp.tw, h);
+  const showTarget = plan.res.goal !== 'keep' && plan.inp.goal !== 'keep' && Math.abs(plan.inp.tw - w) >= 0.5;
+  $('stage').innerHTML =
+    '<div><div class="px bob">' + Avatar.svg(Object.assign({ h, bmi: bNow, label: 'ตัวฉันตอนนี้' }, look)) + '</div><div class="lab">ตอนนี้</div></div>' +
+    (showTarget ? '<span class="arrow" aria-hidden="true">→</span><div><div class="px small">' + Avatar.svg(Object.assign({ h, bmi: bTar, label: 'ตัวฉันเมื่อถึงเป้า' }, look)) + '</div><div class="lab">เป้าหมาย</div></div>' : '');
+  $('bmi').textContent = 'BMI ' + FT.fmt1(bNow) + (showTarget ? ' → ' + FT.fmt1(bTar) : '');
+}
+document.querySelector('.cust').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const plan = FT.load(FT.KEYS.plan, null);
+  const look = avatarLook(plan), k = b.dataset.c;
+  const n = { shirt: Avatar.PAL.shirt.length, skin: Avatar.PAL.skin.length, hairColor: Avatar.PAL.hair.length }[k];
+  if (k === 'hair') look.hair = Avatar.HAIR[(Avatar.HAIR.indexOf(look.hair) + 1) % Avatar.HAIR.length];
+  else look[k] = (look[k] + 1) % n;
+  FT.save(FT.KEYS.avatar, look);
+  render();
+});
+
 function render() {
   const plan = FT.load(FT.KEYS.plan, null);
   const list = FT.load(FT.KEYS.weights, []);
-  const card = (k, v) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  const last = list[list.length - 1];
+  renderAvatar(plan, last ? last.w : null);
+
+  // อาหารวันนี้
+  const t = FT.dayTotals(FT.load(FT.KEYS.meals, []), FT.toISO(new Date()));
+  $('eaten').textContent = FT.fmt0(t.kcal);
   if (!plan) {
-    $('kcal').textContent = '–';
-    $('macros').innerHTML = '<a href="calories.html">ตั้งเป้าหมายก่อน</a> แล้วตัวเลขจะขึ้นที่นี่';
-    $('stats').innerHTML = ''; $('remind').innerHTML = '';
+    $('of').textContent = 'kcal'; $('fbar').style.width = '0%'; $('left').textContent = '';
+    $('macros').innerHTML = ''; $('stats').innerHTML = ''; $('remind').innerHTML = '';
     return;
   }
-  const r = plan.res;
-  $('kcal').textContent = FT.fmt0(r.target);
-  $('macros').textContent = 'โปรตีน ' + FT.fmt0(r.protein) + ' g · ไขมัน ' + FT.fmt0(r.fat) + ' g · คาร์บ ' + FT.fmt0(r.carb) + ' g';
-  const last = list[list.length - 1];
+  const r = plan.res, left = r.target - t.kcal;
+  $('of').textContent = '/ ' + FT.fmt0(r.target) + ' kcal';
+  $('fbar').style.width = Math.min(100, t.kcal / r.target * 100) + '%';
+  $('track').classList.toggle('over', left < 0);
+  $('left').textContent = left >= 0 ? 'เหลืออีก ' + FT.fmt0(left) + ' kcal' : 'เกินเป้า ' + FT.fmt0(-left) + ' kcal';
+  $('macros').textContent = 'โปรตีน ' + FT.fmt0(t.p) + '/' + FT.fmt0(r.protein) + ' g · ไขมัน ' + FT.fmt0(t.f) + '/' + FT.fmt0(r.fat) + ' g · คาร์บ ' + FT.fmt0(t.c) + '/' + FT.fmt0(r.carb) + ' g';
+
+  // น้ำหนัก
   $('stats').innerHTML =
-    card('ล่าสุด', last ? FT.fmt1(last.w) + ' <span class="u">kg</span>' : '–') +
+    card('น้ำหนักล่าสุด', last ? FT.fmt1(last.w) + ' <span class="u">kg</span>' : '–') +
     card('เป้าหมาย', FT.fmt1(plan.inp.tw) + ' <span class="u">kg</span>');
   const thisWeek = FT.toISO(FT.weekStart(new Date()));
   $('remind').innerHTML = last && last.week === thisWeek
@@ -101,7 +178,7 @@ $('dl').addEventListener('click', () => {
   a.download = 'my-fit-backup-' + FT.toISO(new Date()) + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  $('bk-msg').textContent = 'ดาวน์โหลดแล้ว เก็บไฟล์ไว้ในที่ปลอดภัย (มีข้อมูลน้ำหนักของคุณ)';
+  $('bk-msg').textContent = 'ดาวน์โหลดแล้ว เก็บไฟล์ไว้ในที่ปลอดภัย (มีข้อมูลน้ำหนักและอาหารของคุณ · ไม่มี API key)';
 });
 
 let pending = null;
@@ -113,7 +190,7 @@ $('up').addEventListener('change', async e => {
     if (data.app !== 'my-fit') throw new Error();
     pending = data;
     const n = Array.isArray(data.weights) ? data.weights.length : 0;
-    $('bk-msg').textContent = 'ไฟล์จากวันที่ ' + FT.thDate(new Date(data.exportedAt)) + ' · มีน้ำหนัก ' + n + ' สัปดาห์ · ข้อมูลในเครื่องนี้จะถูกแทนทั้งหมด';
+    $('bk-msg').textContent = 'ไฟล์จากวันที่ ' + FT.thDate(new Date(data.exportedAt)) + ' · มีน้ำหนัก ' + n + ' สัปดาห์ · อาหาร ' + (Array.isArray(data.meals) ? data.meals.length : 0) + ' มื้อ · ข้อมูลในเครื่องนี้จะถูกแทนทั้งหมด';
     $('confirm').hidden = false;
   } catch (err) {
     pending = null; $('confirm').hidden = true;

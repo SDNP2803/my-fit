@@ -2,8 +2,9 @@
    หลักการ: localStorage ยังเป็นที่เก็บหลักของหน้าเว็บ (เร็ว ใช้ได้แม้ออฟไลน์)
    ไฟล์นี้คอย "ส่งขึ้น" เมื่อมีการบันทึก และ "ดึงลง" เมื่อคลาวด์เปลี่ยน
    โครงสร้างบน Firestore:
-     users/{uid}                 → { plan, timer, updatedAt }
-     users/{uid}/weights/{week}  → { w, t }                                      */
+     users/{uid}                 → { plan, timer, avatar, updatedAt }
+     users/{uid}/weights/{week}  → { w, t }
+     users/{uid}/meals/{id}      → { date, time, meal, items[], note, t }                                   */
 (function () {
   const acct = () => document.getElementById('acct');
   if (typeof firebase === 'undefined' || !window.FT_FIREBASE_CONFIG) {
@@ -24,8 +25,7 @@
   let user = null, ready = false, unsubs = [], pending = 0, lastErr = '';
 
   const userDoc = () => db.collection('users').doc(user.uid);
-  const weightsCol = () => userDoc().collection('weights');
-
+  
   // ---------- แสดงสถานะบนเมนู ----------
   function toast(msg) {
     const t = document.createElement('div');
@@ -76,70 +76,90 @@
   async function signOut() {
     await auth.signOut();
     // ล้างข้อมูลของบัญชีออกจากเครื่องนี้ (ข้อมูลยังอยู่ครบบนคลาวด์)
-    FT.saveLocal(K.plan, null); FT.saveLocal(K.weights, null);
+    FT.saveLocal(K.plan, null); FT.saveLocal(K.weights, null); FT.saveLocal(K.meals, null); FT.saveLocal(K.avatar, null);
     localStorage.removeItem(SYNC_MARK);
     FT.emit();
     toast('ออกจากระบบแล้ว ข้อมูลยังอยู่บนคลาวด์ ล็อกอินอีกครั้งเพื่อดึงกลับมา');
   }
 
+  // ---------- ข้อมูลแบบ "ค่าเดียว" เก็บเป็นฟิลด์ใน users/{uid} ----------
+  const FIELDS = { [K.plan]: 'plan', [K.timer]: 'timer', [K.avatar]: 'avatar' };
+  // ---------- ข้อมูลแบบ "รายการ" เก็บเป็น collection ย่อย (1 รายการ = 1 document) ----------
+  const COLLS = {
+    [K.weights]: { name: 'weights', id: e => e.week,
+      toDoc: e => ({ w: e.w }), fromDoc: (id, d) => ({ week: id, w: d.w }),
+      sort: (a, b) => a.week < b.week ? -1 : 1 },
+    [K.meals]: { name: 'meals', id: e => e.id,
+      toDoc: e => { const d = Object.assign({}, e); delete d.id; return d; },
+      fromDoc: (id, d) => Object.assign({ id }, d, { t: undefined }),
+      sort: (a, b) => (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1 }
+  };
+  const col = c => userDoc().collection(c.name);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
   // ---------- ส่งขึ้นคลาวด์ทุกครั้งที่หน้าเว็บบันทึก ----------
   FT.onSave((key, value, prev) => {
     if (!user || !ready) return;
-    if (key === K.plan || key === K.timer) {
-      const field = key === K.plan ? 'plan' : 'timer';
-      track(userDoc().set({ [field]: value, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }));
-    } else if (key === K.weights) {
-      // เทียบรายการเก่ากับใหม่ ส่งเฉพาะสัปดาห์ที่เพิ่ม/แก้/ลบ
-      const before = new Map((prev || []).map(e => [e.week, e.w]));
-      const after = new Map((value || []).map(e => [e.week, e.w]));
+    if (FIELDS[key]) {
+      track(userDoc().set({ [FIELDS[key]]: value, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }));
+    } else if (COLLS[key]) {
+      // เทียบรายการเก่ากับใหม่ ส่งเฉพาะรายการที่เพิ่ม/แก้/ลบ
+      const c = COLLS[key];
+      const before = new Map((prev || []).map(e => [c.id(e), c.toDoc(e)]));
+      const after = new Map((value || []).map(e => [c.id(e), c.toDoc(e)]));
       const batch = db.batch(); let n = 0;
-      after.forEach((w, week) => { if (before.get(week) !== w) { batch.set(weightsCol().doc(week), { w, t: Date.now() }); n++; } });
-      before.forEach((w, week) => { if (!after.has(week)) { batch.delete(weightsCol().doc(week)); n++; } });
+      after.forEach((d, id) => { if (!same(before.get(id), d)) { batch.set(col(c).doc(id), Object.assign({}, d, { t: Date.now() })); n++; } });
+      before.forEach((d, id) => { if (!after.has(id)) { batch.delete(col(c).doc(id)); n++; } });
       if (n) track(batch.commit());
     }
   });
 
   // ---------- ล็อกอินครั้งแรกบนเครื่องนี้: รวมข้อมูลในเครื่องกับบนคลาวด์ ----------
+  // ค่าเดียว: ใช้ตัวที่แก้ล่าสุด · รายการ: รวมกัน ถ้า id ซ้ำใช้ค่าบนคลาวด์
   const stamp = o => o ? (o.u || o.savedAt || 0) : -1;
   async function mergeFirstTime() {
-    const [docSnap, wSnap] = await Promise.all([userDoc().get(), weightsCol().get()]);
+    const docSnap = await userDoc().get();
     const cloud = docSnap.exists ? docSnap.data() : {};
-    const cloudW = new Map(wSnap.docs.map(d => [d.id, d.data().w]));
-    const localPlan = FT.load(K.plan, null), localTimer = FT.load(K.timer, null), localW = FT.load(K.weights, []);
-
-    const plan = stamp(localPlan) > stamp(cloud.plan) ? localPlan : (cloud.plan || null);
-    const timer = stamp(localTimer) > stamp(cloud.timer) ? localTimer : (cloud.timer || localTimer || null);
-    const merged = new Map(cloudW);                         // ถ้าสัปดาห์ซ้ำกัน ใช้ค่าบนคลาวด์
-    let added = 0;
-    localW.forEach(e => { if (!merged.has(e.week)) { merged.set(e.week, e.w); added++; } });
-
     const batch = db.batch();
     const top = { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-    if (plan) top.plan = plan;
-    if (timer) top.timer = timer;
+    let moved = 0;
+    for (const key in FIELDS) {
+      const local = FT.load(key, null), remote = cloud[FIELDS[key]] || null;
+      const pick = stamp(local) > stamp(remote) ? local : (remote || local);
+      if (pick) top[FIELDS[key]] = pick;
+      if (pick && pick === local && key === K.plan) moved++;
+      FT.saveLocal(key, pick);
+    }
     batch.set(userDoc(), top, { merge: true });
-    localW.forEach(e => { if (!cloudW.has(e.week)) batch.set(weightsCol().doc(e.week), { w: e.w, t: Date.now() }); });
+    for (const key in COLLS) {
+      const c = COLLS[key];
+      const snap = await col(c).get();
+      const merged = new Map(snap.docs.map(d => [d.id, c.fromDoc(d.id, d.data())]));
+      FT.load(key, []).forEach(e => {
+        if (!merged.has(c.id(e))) { merged.set(c.id(e), e); batch.set(col(c).doc(c.id(e)), Object.assign({}, c.toDoc(e), { t: Date.now() })); moved++; }
+      });
+      FT.saveLocal(key, [...merged.values()].sort(c.sort));
+    }
     await batch.commit();
-
-    FT.saveLocal(K.plan, plan); FT.saveLocal(K.timer, timer);
-    FT.saveLocal(K.weights, [...merged].map(([week, w]) => ({ week, w })).sort((a, b) => a.week < b.week ? -1 : 1));
     localStorage.setItem(SYNC_MARK, user.uid);
-    if (added || (localPlan && plan === localPlan)) toast('ย้ายข้อมูลในเครื่องนี้ขึ้นคลาวด์แล้ว');
+    if (moved) toast('ย้ายข้อมูลในเครื่องนี้ขึ้นคลาวด์แล้ว');
   }
 
   // ---------- ฟังการเปลี่ยนแปลงจากคลาวด์ (อีกเครื่องบันทึก → เครื่องนี้อัปเดตเอง) ----------
   function listen() {
+    const onErr = e => { lastErr = e.message; renderAcct(); };
     unsubs.push(userDoc().onSnapshot(s => {
       const d = s.data() || {};
-      if (d.plan) FT.saveLocal(K.plan, d.plan);
-      if (d.timer) FT.saveLocal(K.timer, d.timer);
+      for (const key in FIELDS) if (d[FIELDS[key]]) FT.saveLocal(key, d[FIELDS[key]]);
       FT.emit();
-    }, e => { lastErr = e.message; renderAcct(); }));
-    unsubs.push(weightsCol().onSnapshot(qs => {
-      const list = qs.docs.map(d => ({ week: d.id, w: d.data().w })).sort((a, b) => a.week < b.week ? -1 : 1);
-      FT.saveLocal(K.weights, list);
-      FT.emit();
-    }, e => { lastErr = e.message; renderAcct(); }));
+    }, onErr));
+    for (const key in COLLS) {
+      const c = COLLS[key];
+      unsubs.push(col(c).onSnapshot(qs => {
+        FT.saveLocal(key, qs.docs.map(d => c.fromDoc(d.id, d.data())).sort(c.sort));
+        FT.emit();
+      }, onErr));
+    }
   }
 
   auth.onAuthStateChanged(async u => {

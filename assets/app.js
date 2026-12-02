@@ -2,13 +2,15 @@
    ทุกหน้าโหลดไฟล์นี้ก่อน แล้วเรียกใช้ผ่านตัวแปร FT */
 window.FT = (function () {
   // ---------- เมนูด้านบน (แก้ที่นี่ที่เดียว ทุกหน้าเปลี่ยนตาม) ----------
+  // หน้าคำนวณแคลและน้ำหนักเข้าจากการ์ดในหน้าหลัก จึงไม่อยู่ในเมนูบน
   const PAGES = [
     { id: 'home', href: './', label: 'หน้าหลัก' },
-    { id: 'calories', href: 'calories.html', label: 'คำนวณแคล' },
-    { id: 'weight', href: 'weight.html', label: 'น้ำหนัก' },
+    { id: 'food', href: 'food.html', label: 'อาหาร' },
     { id: 'timer', href: 'timer.html', label: 'จับเวลา' }
   ];
+  const PARENT = { calories: 'home', weight: 'home' };   // หน้าย่อย → ไฮไลต์เมนูแม่
   function nav(current) {
+    current = PARENT[current] || current;
     const el = document.getElementById('nav');
     if (!el) return;
     el.className = 'nav';
@@ -19,7 +21,8 @@ window.FT = (function () {
 
   // ---------- เก็บ/อ่านข้อมูลในเบราว์เซอร์ ----------
   // ใช้คำนำหน้า ft- กันชื่อชนกับเว็บอื่นใน sdnp2803.github.io
-  const KEYS = { plan: 'ft-plan', weights: 'ft-weights', timer: 'set-timer-cfg' };
+  const KEYS = { plan: 'ft-plan', weights: 'ft-weights', timer: 'set-timer-cfg', meals: 'ft-meals', avatar: 'ft-avatar' };
+  // หมายเหตุ: API key ของ Gemini เก็บแยก (ft-gemini-key) ไม่อยู่ใน KEYS จึงไม่ซิงก์และไม่อยู่ในไฟล์สำรอง
   function load(key, fallback) {
     try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
     catch (e) { return fallback; }
@@ -73,8 +76,15 @@ window.FT = (function () {
 
   const bmi = (w, h) => w / Math.pow(h / 100, 2);
 
+  // ทิศทางจากน้ำหนัก (ใช้กับแผนเก่าที่ยังไม่มี inp.goal)
+  const goalOf = (w, tw) => Math.abs(tw - w) < 0.5 ? 'keep' : tw < w ? 'lose' : 'gain';
+
   // รับค่าที่ผู้ใช้กรอก คืนผลคำนวณทั้งหมด + คำเตือน
-  function calc(inp) {
+  // strict = true (หน้าคำนวณ): ถ้าเป้าหมายกับน้ำหนักขัดกัน ให้ขึ้น error
+  // strict = false (คำนวณใหม่จากน้ำหนักล่าสุด): ถ้าถึงเป้าแล้ว เปลี่ยนเป็นคงน้ำหนัก
+  function calc(inp, strict) {
+    inp = Object.assign({}, inp);
+    if (inp.goal === 'keep') inp.tw = inp.w;
     const r = { errors: [], warns: [] };
     for (const k in LIMITS) {
       const v = inp[k];
@@ -88,10 +98,16 @@ window.FT = (function () {
     r.bmiTarget = bmi(inp.tw, inp.h);
 
     const diff = inp.tw - inp.w;
-    r.goal = Math.abs(diff) < 0.5 ? 'keep' : diff < 0 ? 'lose' : 'gain';
+    const dir = goalOf(inp.w, inp.tw);
+    r.goal = inp.goal || dir;
+    if (r.goal !== 'keep' && dir !== r.goal) {
+      if (strict) { r.errors.push('dir'); return r; }
+      r.warns.push({ t: 'good', m: 'ถึงน้ำหนักเป้าหมายแล้ว จึงคำนวณเป็นแคลสำหรับคงน้ำหนัก' });
+      r.goal = 'keep';
+    }
     r.floor = Math.max(MIN_KCAL[inp.sex], r.bmr);
 
-    if (r.bmiTarget < 18.5) {
+    if (r.bmiTarget < 18.5 && r.goal === 'lose') {
       r.blocked = true;
       r.warns.push({ t: 'err', m: 'น้ำหนักเป้าหมายทำให้ BMI ต่ำกว่า 18.5 (น้ำหนักน้อยเกินไป) ควรตั้งเป้าอย่างน้อย ' + (18.5 * Math.pow(inp.h / 100, 2)).toFixed(1) + ' kg' });
     }
@@ -129,14 +145,29 @@ window.FT = (function () {
 
   // น้ำหนักตามแผน ณ สัปดาห์ที่ n นับจากวันเริ่ม
   function planWeightAt(plan, weeks) {
-    const sign = plan.res.goal === 'lose' ? -1 : plan.res.goal === 'gain' ? 1 : 0;
+    const g = (plan.inp && plan.inp.goal) || plan.res.goal;   // เส้นแผนใช้เป้าหมายที่ตั้งไว้ ไม่ใช่สถานะล่าสุด
+    const sign = g === 'lose' ? -1 : g === 'gain' ? 1 : 0;
     const rate = plan.lineRate != null ? plan.lineRate : plan.res.rate; // เส้นแผนใช้ความเร็วตอนตั้งแผน
     const w = plan.startWeight + sign * rate * weeks;
     return sign < 0 ? Math.max(w, plan.inp.tw) : sign > 0 ? Math.min(w, plan.inp.tw) : w;
   }
 
+  // กันข้อความจากผู้ใช้หรือ AI ไม่ให้กลายเป็นโค้ด HTML (ป้องกัน XSS)
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // มื้ออาหาร
+  const MEALS = [
+    { id: 'breakfast', label: 'เช้า' }, { id: 'lunch', label: 'กลางวัน' },
+    { id: 'dinner', label: 'เย็น' }, { id: 'snack', label: 'ของว่าง' }
+  ];
+  const mealByTime = (d = new Date()) => { const h = d.getHours(); return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack'; };
+  const sumItems = items => items.reduce((a, i) => ({ kcal: a.kcal + (+i.kcal || 0), p: a.p + (+i.p || 0), f: a.f + (+i.f || 0), c: a.c + (+i.c || 0), na: a.na + (+i.na || 0) }), { kcal: 0, p: 0, f: 0, c: 0, na: 0 });
+  function dayTotals(meals, iso) {
+    return sumItems(meals.filter(m => m.date === iso).flatMap(m => m.items || []));
+  }
+
   const fmt0 = n => Math.round(n).toLocaleString('th-TH');
   const fmt1 = n => (Math.round(n * 10) / 10).toLocaleString('th-TH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-  return { nav, KEYS, load, save, saveLocal, onSave, emit, toISO, fromISO, weekStart, weeksBetween, thDate, ACTIVITY, KCAL_PER_KG, calc, planWeightAt, bmi, fmt0, fmt1 };
+  return { nav, KEYS, load, save, saveLocal, onSave, emit, toISO, fromISO, weekStart, weeksBetween, thDate, ACTIVITY, KCAL_PER_KG, calc, goalOf, planWeightAt, bmi, esc, MEALS, mealByTime, sumItems, dayTotals, fmt0, fmt1 };
 })();

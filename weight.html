@@ -262,7 +262,7 @@ else {
     plan.inp = inp; plan.adjusted = false;
     Object.assign(plan.res, { goal: r.goal, rate: r.rate, target: r.target, bmr: r.bmr, tdee: r.tdee, floor: r.floor, protein: r.protein, fat: r.fat, carb: r.carb });
     FT.save(FT.KEYS.plan, plan);
-    $('recalc-msg').textContent = 'คำนวณจาก ' + FT.fmt1(latest) + ' kg: ' + FT.fmt0(before) + ' → ' + FT.fmt0(r.target) + ' kcal/วัน';
+    $('recalc-msg').textContent = 'คำนวณจาก ' + FT.fmt1(latest) + ' kg: ' + FT.fmt0(before) + ' → ' + FT.fmt0(r.target) + ' kcal/วัน' + (r.goal === 'keep' && plan.inp.goal !== 'keep' ? ' (ถึงเป้าแล้ว เปลี่ยนเป็นคงน้ำหนัก)' : '');
     render();
   });
   render();

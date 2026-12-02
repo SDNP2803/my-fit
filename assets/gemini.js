@@ -1,0 +1,185 @@
+/* ตัวเชื่อม Gemini API สำหรับประเมินโภชนาการจากรูป/ข้อความ
+   - API key ของแต่ละคนเก็บใน localStorage ของเครื่องนั้นเท่านั้น (ไม่ซิงก์ ไม่อยู่ในไฟล์สำรอง)
+   - เรียก API ตรงจากเบราว์เซอร์ ไม่ผ่านเซิร์ฟเวอร์ของเรา
+   - ชื่อโมเดลและรูปแบบคำสั่งของ Google เปลี่ยนบ่อย จึงถามรายชื่อโมเดลจาก key จริง
+     และลองรูปแบบคำสั่งหลายแบบจนกว่าจะใช้ได้                                        */
+window.Gemini = (function () {
+  const BASE = 'https://generativelanguage.googleapis.com/v1beta';
+  const LS = { key: 'ft-gemini-key', model: 'ft-gemini-model', mode: 'ft-gemini-mode' };
+  const get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const set = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+
+  // ---------- ข้อผิดพลาดที่อ่านเข้าใจ ----------
+  class GeminiError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+  function explain(status, body) {
+    const m = (body && body.error && (body.error.message || body.error.status)) || '';
+    if (/API key not valid|API_KEY_INVALID/i.test(m)) return new GeminiError('API key ไม่ถูกต้อง ลองคัดลอกใหม่จาก Google AI Studio', 'key');
+    if (status === 403) return new GeminiError('key นี้ไม่มีสิทธิ์ใช้งานจากเว็บนี้ (ถ้าจำกัดโดเมนไว้ ให้เช็กว่าใส่ https://sdnp2803.github.io/* แล้ว)', 'forbidden');
+    if (status === 429) return new GeminiError('ใช้ครบโควตาแล้ว รอสักพัก (โควตารายวันรีเซ็ตทุกวัน) หรือกรอกเองไปก่อน', 'quota');
+    if (status >= 500) return new GeminiError('ระบบ Gemini ไม่ว่างชั่วคราว ลองใหม่อีกครั้ง', 'busy');
+    if (status === 404) return new GeminiError('ไม่พบโมเดลนี้ ลองกด "ทดสอบ key" ในตั้งค่า AI เพื่อเลือกโมเดลใหม่', 'model');
+    return new GeminiError('เรียก AI ไม่สำเร็จ (' + status + ') ' + m, 'other');
+  }
+  async function call(path, key, body) {
+    let res;
+    try {
+      res = await fetch(BASE + path, {
+        method: body ? 'POST' : 'GET',
+        headers: Object.assign({ 'x-goog-api-key': key }, body ? { 'Content-Type': 'application/json' } : {}),
+        body: body ? JSON.stringify(body) : undefined
+      });
+    } catch (e) { throw new GeminiError('เชื่อมต่อ Gemini ไม่ได้ เช็กอินเทอร์เน็ต', 'network'); }
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) { const err = explain(res.status, data); err.status = res.status; err.raw = data; throw err; }
+    return data;
+  }
+
+  // ---------- รายชื่อโมเดล: เลือก Flash รุ่นล่าสุดที่เป็นรุ่นเสถียร ----------
+  async function listModels(key) {
+    const data = await call('/models?pageSize=1000', key);
+    return (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || ['generateContent']).includes('generateContent'))
+      .map(m => m.name.replace(/^models\//, ''));
+  }
+  const SKIP = /lite|image|tts|live|audio|embed|transcribe|translate|omni|veo|lyria|imagen|robotics|computer|learnlm|gemma|aqa|exp/i;
+  const ver = n => { const m = n.match(/(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
+  function pickDefault(names) {
+    const flash = names.filter(n => /flash/i.test(n) && !SKIP.test(n));
+    const stable = flash.filter(n => !/preview/i.test(n));
+    const pool = stable.length ? stable : flash;
+    pool.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
+    return pool[0] || names[0] || '';
+  }
+
+  // ---------- รูป: ย่อให้ยาวสุด 1024px แล้วสร้าง JPEG ใหม่ (ข้อมูลแฝงอย่าง GPS หายไปด้วย) ----------
+  function shrinkImage(file, max = 1024) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        const dataUrl = c.toDataURL('image/jpeg', 0.82);
+        resolve({ dataUrl, mime: 'image/jpeg', b64: dataUrl.split(',')[1] });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new GeminiError('เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่ หรือใช้ไฟล์ JPG/PNG', 'image')); };
+      img.src = url;
+    });
+  }
+
+  // ---------- คำสั่งและรูปแบบคำตอบ ----------
+  const SYSTEM = [
+    'คุณเป็นผู้ช่วยประเมินค่าโภชนาการของอาหาร (เน้นอาหารไทย) จากรูปภาพและ/หรือคำอธิบายของผู้ใช้',
+    'แยกอาหารเป็นส่วนประกอบหลักทีละรายการ ระบุปริมาณโดยประมาณไว้ในชื่อ เช่น "ข้าวสวย (~155 g)"',
+    'ประมาณพลังงาน (kcal) โปรตีน ไขมัน คาร์โบไฮเดรต (กรัม) และโซเดียม (มิลลิกรัม) ของแต่ละรายการ ด้วยค่าที่สมเหตุสมผล',
+    'ให้น้ำหนักกับคำอธิบายของผู้ใช้มากกว่าการเดาจากรูป ถ้ามีฉลากโภชนาการในรูป ให้ใช้ตัวเลขจากฉลาก',
+    'ถ้ารูปหรือข้อความไม่ใช่อาหาร เครื่องดื่ม หรือฉลากอาหาร ให้ is_food = false และ items เป็นรายการว่าง',
+    'comment: ภาษาไทย 1–2 ประโยค สรุปสิ่งที่เห็นหรือสมมติฐานที่ใช้ (เช่น ปริมาณน้ำมัน) ห้ามให้คำแนะนำทางการแพทย์',
+    'เมื่อผู้ใช้ส่งข้อความแก้ไขเพิ่มเติม ให้ตอบรายการทั้งหมดของมื้อนี้ใหม่ทั้งชุด ไม่ใช่เฉพาะส่วนที่แก้',
+    'ตอบเป็น JSON ตาม schema เท่านั้น'
+  ].join('\n');
+  const num = d => ({ type: 'number', description: d });
+  const SCHEMA = {
+    type: 'object',
+    properties: {
+      is_food: { type: 'boolean' },
+      comment: { type: 'string' },
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'ชื่ออาหารภาษาไทยพร้อมปริมาณโดยประมาณ' },
+            kcal: num('พลังงาน kcal'), protein: num('โปรตีน g'), fat: num('ไขมัน g'),
+            carb: num('คาร์โบไฮเดรต g'), sodium: num('โซเดียม mg')
+          },
+          required: ['name', 'kcal', 'protein', 'fat', 'carb', 'sodium']
+        }
+      }
+    },
+    required: ['is_food', 'comment', 'items']
+  };
+
+  // รูปแบบคำสั่งที่ลองตามลำดับ (แบบใหม่ → แบบเก่า → ไม่บังคับ schema)
+  const MODES = {
+    format: (b) => { b.generationConfig = { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: SCHEMA } } }; },
+    jsonSchema: (b) => { b.generationConfig = { responseMimeType: 'application/json', responseJsonSchema: SCHEMA }; },
+    mime: (b) => { b.generationConfig = { responseMimeType: 'application/json' }; },
+    plain: (b) => {
+      delete b.systemInstruction;
+      b.contents[0].parts.unshift({ text: SYSTEM + '\nรูปแบบ JSON: ' + JSON.stringify(SCHEMA) });
+    }
+  };
+  const ORDER = ['format', 'jsonSchema', 'mime', 'plain'];
+
+  function parseAnswer(data) {
+    const cand = data && data.candidates && data.candidates[0];
+    if (!cand) {
+      const why = data && data.promptFeedback && data.promptFeedback.blockReason;
+      throw new GeminiError(why ? 'AI ไม่ตอบคำขอนี้ (' + why + ')' : 'AI ไม่ได้ตอบกลับ ลองใหม่', 'empty');
+    }
+    const text = ((cand.content && cand.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse');
+    let j;
+    try { j = JSON.parse(m[0]); } catch (e) { throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse'); }
+    const n = v => { const x = parseFloat(v); return isFinite(x) && x >= 0 ? Math.round(x * 10) / 10 : 0; };
+    return {
+      isFood: j.is_food !== false,
+      comment: String(j.comment || '').slice(0, 400),
+      items: (Array.isArray(j.items) ? j.items : []).slice(0, 30).map(i => ({
+        name: String(i.name || 'ไม่ระบุ').slice(0, 120),
+        kcal: n(i.kcal), p: n(i.protein), f: n(i.fat), c: n(i.carb), na: n(i.sodium)
+      })),
+      raw: m[0]
+    };
+  }
+
+  // history: [{ role: 'user', text, img: {mime,b64} } | { role: 'model', raw }]
+  async function analyze(history) {
+    const key = get(LS.key);
+    if (!key) throw new GeminiError('ยังไม่ได้ใส่ API key (ดูส่วน "ตั้งค่า AI" ด้านล่าง)', 'nokey');
+    let model = get(LS.model);
+    if (!model) { model = pickDefault(await listModels(key)); set(LS.model, model); }
+
+    const build = () => ({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: history.map(h => h.role === 'model'
+        ? { role: 'model', parts: [{ text: h.raw }] }
+        : { role: 'user', parts: [].concat(h.img ? [{ inlineData: { mimeType: h.img.mime, data: h.img.b64 } }] : [], [{ text: h.text || 'ประเมินอาหารในรูปนี้' }]) })
+    });
+
+    const known = get(LS.mode);
+    const order = known ? [known].concat(ORDER.filter(x => x !== known)) : ORDER;
+    let lastErr;
+    for (const mode of order) {
+      const body = build(); MODES[mode](body);
+      try {
+        const out = parseAnswer(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body));
+        set(LS.mode, mode);
+        return out;
+      } catch (e) {
+        lastErr = e;
+        // ลองรูปแบบถัดไปเฉพาะกรณีที่ Google ไม่รับรูปแบบคำขอ (400) หรืออ่านคำตอบไม่ได้
+        if (!(e.status === 400 && e.code !== 'key') && e.code !== 'parse') throw e;
+      }
+    }
+    throw lastErr;
+  }
+
+  async function testKey(key) {
+    const names = await listModels(key);
+    if (!names.length) throw new GeminiError('key ใช้ได้ แต่ไม่พบโมเดลที่ใช้งานได้', 'model');
+    return { names, pick: pickDefault(names) };
+  }
+
+  return {
+    get key() { return get(LS.key); }, setKey: v => { set(LS.key, v); set(LS.mode, ''); },
+    get model() { return get(LS.model); }, setModel: v => set(LS.model, v),
+    testKey, analyze, shrinkImage, pickDefault, GeminiError
+  };
+})();

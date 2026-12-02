@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บันทึกอาหาร · My Fit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.daynav{display:flex;align-items:center;gap:8px}
+.daynav button{min-width:44px;padding:0 12px}
+.daynav b{font-weight:500;min-width:7.5em;text-align:center}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:center;margin-bottom:20px}
+@media(max-width:760px){.sum{grid-template-columns:minmax(0,1fr)}}
+.sum .big{font-size:clamp(56px,9vw,96px)}
+.track{height:12px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;margin:10px 0 6px}
+.track i{display:block;height:100%;background:#5fd39a;border-radius:6px}
+.track.over i{background:#ff8a6b}
+.mac{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:15px}
+.mac .b{height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
+.mac .b i{display:block;height:100%}
+.mac .g{white-space:nowrap;font-variant-numeric:tabular-nums;color:#d6dbe0}
+/* แชต */
+.thread{display:flex;flex-direction:column;gap:10px;margin:12px 0;max-height:none}
+.bub{max-width:88%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.bub.me{align-self:flex-end;background:var(--sel);color:var(--sel-ink);border-bottom-right-radius:6px}
+.bub.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bub img{display:block;max-width:180px;max-height:180px;border-radius:10px;margin-bottom:6px}
+.bub.err{border-color:var(--bad);color:var(--bad)}
+.typing{align-self:flex-start;color:var(--mute);font-size:14px}
+.composer{display:flex;flex-direction:column;gap:10px}
+.composer textarea{font:inherit;font-size:16px;min-height:76px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical;width:100%}
+.composer textarea:focus-visible{outline:3px solid #5b9dff;outline-offset:2px}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.crow .grow{flex:1 1 auto}
+.thumb{position:relative;display:inline-block}
+.thumb img{height:64px;border-radius:10px;display:block}
+.thumb button{position:absolute;top:-8px;right:-8px;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:14px}
+/* ตารางแก้ไขได้ */
+.items{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.items th{font-size:12px;padding:6px 4px}
+.items td{padding:4px;border-bottom:1px solid var(--line)}
+.items input{height:38px;font-size:15px;padding:0 6px;text-align:right}
+.items td:first-child input{text-align:left}
+.items .x{min-height:34px;width:34px;padding:0;font-size:16px}
+.items tfoot td{font-weight:500;border:0;padding:8px 4px;text-align:right}
+.items tfoot td:first-child{text-align:left}
+@media(max-width:600px){
+  .items thead{display:none}
+  .items tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 34px;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .items td{border:0;padding:0}
+  .items td:first-child{grid-column:1/-1}
+  .items td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}
+  .items tfoot tr{grid-template-columns:auto 1fr}
+}
+/* รายการมื้อ */
+.meal{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
+.meal .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.meal .hd b{font-weight:500}
+.meal ul{list-style:none;margin:8px 0;padding:0;font-size:14px;color:var(--mute)}
+.meal li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.meal li span:last-child{white-space:nowrap}
+.meal .act{display:flex;gap:8px}
+.meal .act button{min-height:36px;font-size:14px;padding:0 12px}
+.notice{border-radius:12px;padding:12px 14px;background:var(--warnbg);font-size:15px}
+ol.steps{padding-left:1.3em;line-height:1.8;margin:8px 0}
+ol.steps li{margin-bottom:4px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(--bg);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px}
+.keyrow input{flex:1 1 260px}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="page">
+  <div class="head">
+    <h1>บันทึกอาหาร</h1>
+    <div class="daynav">
+      <button type="button" id="prev" aria-label="วันก่อนหน้า">‹</button>
+      <b id="dayl"></b>
+      <button type="button" id="next" aria-label="วันถัดไป">›</button>
+      <button type="button" id="today">วันนี้</button>
+    </div>
+  </div>
+
+  <section class="dark sum" aria-live="polite">
+    <div>
+      <div class="sub" id="sum-k">กินไปแล้ววันนี้</div>
+      <div><span class="big" id="eaten">0</span> <span style="font-size:20px" id="of">kcal</span></div>
+      <div class="track" id="track"><i id="bar" style="width:0%"></i></div>
+      <div class="sub" id="left"></div>
+    </div>
+    <div class="mac" id="mac"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card" id="composer-card">
+      <h2 id="c-title">เพิ่มมื้ออาหาร</h2>
+      <div class="seg" id="mealseg"></div>
+      <div id="nokey" class="notice" style="margin-top:12px" hidden>ยังไม่ได้ใส่ API key ของ Gemini ใช้ AI ไม่ได้ แต่กรอกเองได้ · <a href="#ai-settings">ไปตั้งค่า AI</a></div>
+      <div class="thread" id="thread"></div>
+      <div id="table-wrap" hidden>
+        <table class="items" aria-label="รายการอาหารในมื้อนี้">
+          <thead><tr><th>รายการ</th><th class="n">kcal</th><th class="n">โปรตีน g</th><th class="n">ไขมัน g</th><th class="n">คาร์บ g</th><th class="n">โซเดียม mg</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot><tr><td>รวม</td><td id="tot" colspan="6"></td></tr></tfoot>
+        </table>
+        <div class="crow" style="margin-top:8px">
+          <button type="button" id="addrow">+ เพิ่มรายการ</button>
+          <span class="grow"></span>
+          <button type="button" id="reset">เริ่มใหม่</button>
+          <button type="button" class="primary" id="save">บันทึกมื้อนี้</button>
+        </div>
+        <p class="note" id="save-msg" role="status"></p>
+      </div>
+      <form class="composer" id="cf">
+        <div class="crow" id="thumbrow" hidden><span class="thumb"><img id="thumb" alt="รูปที่เลือก"><button type="button" id="rmimg" aria-label="เอารูปออก">×</button></span></div>
+        <textarea id="msg" placeholder="เช่น กะเพราหมูสับ ไข่ดาวกรอบ ข้าวเกือบ 2 ทัพพี ผัดแห้ง ตักพริกน้ำปลาไปด้วย"></textarea>
+        <div class="crow">
+          <label class="btn" for="file">ถ่าย/เลือกรูป</label>
+          <input type="file" id="file" accept="image/*" hidden>
+          <button type="button" id="manual">กรอกเอง</button>
+          <span class="grow"></span>
+          <button type="submit" class="primary" id="send">ให้ AI คำนวณ</button>
+        </div>
+        <p class="err-t" id="c-err" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>มื้อของวันนี้</h2>
+      <div id="meals"></div>
+      <p class="empty" id="nomeals">ยังไม่มีบันทึกในวันนี้</p>
+    </section>
+  </div>
+
+  <section class="card" id="ai-settings" style="margin-top:20px">
+    <h2>ตั้งค่า AI (Gemini API key ของคุณ)</h2>
+    <p id="ai-status" class="note" style="font-size:15px"></p>
+    <details id="howto">
+      <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500">วิธีสร้าง API key (ประมาณ 5 นาที)</summary>
+      <ol class="steps">
+        <li>เปิด <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> แล้วล็อกอินด้วยบัญชี Google ของคุณเอง</li>
+        <li>กด <b>Create API key</b> (ถ้าถามโปรเจกต์ ให้สร้างใหม่หรือเลือกอันที่มี) แล้วกดคัดลอก key ที่ขึ้นต้นด้วย <code>AIza…</code></li>
+        <li>วาง key ในช่องด้านล่าง แล้วกด <b>ทดสอบและบันทึก</b></li>
+        <li><b>แนะนำมาก:</b> จำกัดให้ key ใช้ได้เฉพาะเว็บนี้ ถ้า key หลุด คนอื่นเอาไปใช้ไม่ได้ ในหน้า API keys ของ AI Studio กดชื่อ key ไปที่ Google Cloud Console → <b>Application restrictions</b> เลือก <b>Websites</b> → เพิ่ม <code>https://sdnp2803.github.io/*</code> → Save (มีผลภายในไม่กี่นาที)</li>
+        <li>ต้องใส่ key ใหม่ในแต่ละเครื่องของตัวเอง เพราะ key ไม่ซิงก์ขึ้นคลาวด์เพื่อความปลอดภัย</li>
+      </ol>
+      <p class="note">แพ็กเกจฟรีของ Google อาจมีคนของ Google อ่านข้อมูลที่ส่งไปเพื่อปรับปรุงบริการ อย่าให้มีหน้าคนหรือเอกสารส่วนตัวในรูป เว็บนี้ย่อรูปและลบข้อมูลแฝง เช่น GPS ก่อนส่งให้แล้ว และไม่เก็บรูปไว้ เก็บแค่ตัวเลข</p>
+    </details>
+    <div class="keyrow" style="margin-top:10px">
+      <input type="password" id="key" placeholder="AIza…" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+      <button type="button" id="showkey">แสดง</button>
+      <button type="button" class="primary" id="testkey">ทดสอบและบันทึก</button>
+      <button type="button" id="delkey">ลบ key</button>
+    </div>
+    <label class="field" id="model-f" style="margin-top:12px" hidden><span>โมเดลที่ใช้</span><select id="model"></select><small>เลือกให้อัตโนมัติเป็นรุ่น Flash ล่าสุด เปลี่ยนได้ถ้าโควตาเต็มหรือช้า</small></label>
+  </section>
+  <p class="note">ตัวเลขจาก AI เป็นค่าประมาณ อาหารที่มีน้ำมันหรือน้ำตาลที่มองไม่เห็นอาจคลาดได้มาก แก้ตัวเลขก่อนบันทึกได้เสมอ</p>
+</main>
+
+<script src="assets/app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/firebase-config.js"></script>
+<script src="assets/sync.js"></script>
+<script src="assets/gemini.js"></script>
+<script>
+{
+FT.nav('food');
+const $ = id => document.getElementById(id);
+const E = FT.esc;
+let day = FT.toISO(new Date());
+// ร่างมื้อที่กำลังทำ: แชต + รายการที่แก้ได้
+let draft = null, img = null, busy = false, delArm = null;
+const newDraft = () => ({ id: null, meal: FT.mealByTime(), history: [], view: [], items: null });
+draft = newDraft();
+
+// ---------- สรุปของวัน ----------
+function renderSummary() {
+  const plan = FT.load(FT.KEYS.plan, null);
+  const t = FT.dayTotals(FT.load(FT.KEYS.meals, []), day);
+  const isToday = day === FT.toISO(new Date());
+  $('dayl').textContent = isToday ? 'วันนี้' : FT.thDate(FT.fromISO(day));
+  $('today').hidden = isToday;
+  $('sum-k').textContent = isToday ? 'กินไปแล้ววันนี้' : 'กินไปทั้งหมด';
+  $('eaten').textContent = FT.fmt0(t.kcal);
+  if (plan) {
+    const r = plan.res, left = r.target - t.kcal;
+    $('of').textContent = '/ ' + FT.fmt0(r.target) + ' kcal';
+    $('bar').style.width = Math.min(100, t.kcal / r.target * 100) + '%';
+    $('track').classList.toggle('over', left < 0);
+    $('left').textContent = left >= 0 ? 'เหลืออีก ' + FT.fmt0(left) + ' kcal' : 'เกินเป้า ' + FT.fmt0(-left) + ' kcal';
+  } else {
+    $('of').textContent = 'kcal'; $('bar').style.width = '0%';
+    $('left').innerHTML = '<a href="calories.html" style="color:#fff">ตั้งเป้าหมาย</a> เพื่อเทียบกับเป้าแคลต่อวัน';
+  }
+  const M = [['โปรตีน', t.p, plan && plan.res.protein, 'g', '#ff8a6b'], ['ไขมัน', t.f, plan && plan.res.fat, 'g', '#f5b82e'], ['คาร์บ', t.c, plan && plan.res.carb, 'g', '#7fb2ff'], ['โซเดียม', t.na, 2000, 'mg', '#c9a7ff']];
+  $('mac').innerHTML = M.map(m => '<span>' + m[0] + '</span><span class="b"><i style="width:' + (m[2] ? Math.min(100, m[1] / m[2] * 100) : 0) + '%;background:' + m[4] + '"></i></span><span class="g">' + FT.fmt0(m[1]) + (m[2] ? ' / ' + FT.fmt0(m[2]) : '') + ' ' + m[3] + '</span>').join('') +
+    '<span></span><span class="sub" style="font-size:12px;grid-column:2/4">โซเดียม: ค่าอ้างอิงไม่เกิน ~2,000 mg/วัน</span>';
+}
+
+// ---------- รายการมื้อของวัน ----------
+function renderMeals() {
+  const meals = FT.load(FT.KEYS.meals, []).filter(m => m.date === day);
+  $('nomeals').hidden = meals.length > 0;
+  const order = FT.MEALS.map(m => m.id);
+  meals.sort((a, b) => order.indexOf(a.meal) - order.indexOf(b.meal) || (a.time || '').localeCompare(b.time || ''));
+  $('meals').innerHTML = meals.map(m => {
+    const s = FT.sumItems(m.items || []);
+    const label = (FT.MEALS.find(x => x.id === m.meal) || {}).label || '';
+    return '<div class="meal"><div class="hd"><b>' + E(label) + (m.time ? ' · ' + E(m.time) : '') + '</b><span>' + FT.fmt0(s.kcal) + ' kcal</span></div>' +
+      '<ul>' + (m.items || []).map(i => '<li><span>' + E(i.name) + '</span><span>' + FT.fmt0(i.kcal) + '</span></li>').join('') + '</ul>' +
+      '<div class="act"><button type="button" data-edit="' + E(m.id) + '">แก้ไข</button><button type="button" data-del="' + E(m.id) + '">' + (delArm === m.id ? 'ยืนยันลบ' : 'ลบ') + '</button></div></div>';
+  }).join('');
+}
+
+// ---------- ช่องแต่งมื้อ (แชต + ตาราง) ----------
+function renderMealSeg() {
+  $('mealseg').innerHTML = FT.MEALS.map(m => '<label><input type="radio" name="meal" value="' + m.id + '"' + (draft.meal === m.id ? ' checked' : '') + '><span>' + m.label + '</span></label>').join('');
+}
+function renderThread() {
+  $('thread').innerHTML = draft.view.map(v => v.role === 'me'
+    ? '<div class="bub me">' + (v.img ? '<img src="' + v.img + '" alt="รูปอาหารที่ส่ง">' : '') + E(v.text) + '</div>'
+    : '<div class="bub ai' + (v.err ? ' err' : '') + '">' + E(v.text) + '</div>').join('') + (busy ? '<div class="typing">AI กำลังคำนวณ…</div>' : '');
+}
+const COLS = [['kcal', 'kcal'], ['p', 'โปรตีน'], ['f', 'ไขมัน'], ['c', 'คาร์บ'], ['na', 'โซเดียม']];
+function renderTable() {
+  $('table-wrap').hidden = !draft.items;
+  if (!draft.items) return;
+  $('rows').innerHTML = draft.items.map((it, i) => '<tr><td><input data-i="' + i + '" data-k="name" value="' + E(it.name) + '" aria-label="ชื่อรายการ"></td>' +
+    COLS.map(c => '<td data-l="' + c[1] + '"><input data-i="' + i + '" data-k="' + c[0] + '" type="number" inputmode="decimal" min="0" step="any" value="' + (it[c[0]] || 0) + '" aria-label="' + c[1] + '"></td>').join('') +
+    '<td><button type="button" class="x" data-rm="' + i + '" aria-label="ลบรายการ">×</button></td></tr>').join('');
+  renderTotal();
+}
+function renderTotal() {
+  const s = FT.sumItems(draft.items || []);
+  $('tot').textContent = FT.fmt0(s.kcal) + ' kcal · P ' + FT.fmt0(s.p) + ' · F ' + FT.fmt0(s.f) + ' · C ' + FT.fmt0(s.c) + ' g · Na ' + FT.fmt0(s.na) + ' mg';
+}
+function renderComposer() {
+  $('c-title').textContent = draft.id ? 'แก้ไขมื้อ' : 'เพิ่มมื้ออาหาร';
+  $('nokey').hidden = !!Gemini.key;
+  $('send').textContent = draft.history.length ? 'ส่งแก้ไข' : 'ให้ AI คำนวณ';
+  $('msg').placeholder = draft.history.length ? 'บอกเพิ่มเติม เช่น ไข่ไม่ได้ทอด / ข้าวแค่ทัพพีเดียว' : 'เช่น กะเพราหมูสับ ไข่ดาวกรอบ ข้าวเกือบ 2 ทัพพี ผัดแห้ง ตักพริกน้ำปลาไปด้วย';
+  $('send').disabled = busy;
+  $('thumbrow').hidden = !img;
+  if (img) $('thumb').src = img.dataUrl;
+  renderMealSeg(); renderThread(); renderTable();
+}
+function render() { renderSummary(); renderMeals(); renderComposer(); }
+
+// ---------- ส่งให้ AI ----------
+$('cf').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy) return;
+  const text = $('msg').value.trim();
+  $('c-err').textContent = '';
+  if (!text && !img) { $('c-err').textContent = 'ใส่รูปหรือพิมพ์รายละเอียดก่อน'; return; }
+  if (!Gemini.key) { $('c-err').textContent = 'ยังไม่ได้ใส่ API key · ใช้ปุ่ม "กรอกเอง" ได้'; return; }
+  // แก้มื้อเก่าที่ไม่มีประวัติแชต → แนบรายการเดิมไปด้วย ให้ AI รู้บริบท
+  const ctx = !draft.history.length && draft.items && draft.items.length
+    ? 'มื้อนี้บันทึกไว้แล้วดังนี้: ' + draft.items.map(i => i.name + ' ' + i.kcal + ' kcal').join(', ') + '\nช่วยแก้ตามนี้: ' : '';
+  draft.history.push({ role: 'user', text: ctx + text, img: img ? { mime: img.mime, b64: img.b64 } : null });
+  draft.view.push({ role: 'me', text, img: img ? img.dataUrl : null });
+  const sent = img; img = null; $('msg').value = '';
+  busy = true; renderComposer();
+  try {
+    const out = await Gemini.analyze(draft.history);
+    draft.history.push({ role: 'model', raw: out.raw });
+    if (!out.isFood) {
+      draft.view.push({ role: 'ai', text: out.comment || 'ดูเหมือนไม่ใช่อาหาร ลองรูปหรือคำอธิบายใหม่', err: true });
+    } else {
+      draft.items = out.items;
+      draft.desc = draft.desc || text;
+      draft.view.push({ role: 'ai', text: (out.comment ? out.comment + ' ' : '') + 'รวม ~' + FT.fmt0(FT.sumItems(out.items).kcal) + ' kcal แก้ตัวเลขในตารางได้ก่อนบันทึก' });
+    }
+  } catch (err) {
+    draft.history.pop(); draft.view.pop();       // ส่งไม่สำเร็จ → คืนข้อความให้แก้แล้วส่งใหม่
+    $('msg').value = text; img = sent;
+    $('c-err').textContent = err.message || String(err);
+  }
+  busy = false; renderComposer();
+});
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('cf').requestSubmit(); });
+
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  $('c-err').textContent = '';
+  try { img = await Gemini.shrinkImage(f); } catch (err) { $('c-err').textContent = err.message; }
+  renderComposer();
+});
+$('rmimg').addEventListener('click', () => { img = null; renderComposer(); });
+$('manual').addEventListener('click', () => {
+  if (!draft.items) draft.items = [];
+  const text = $('msg').value.trim();
+  draft.items.push({ name: text || '', kcal: 0, p: 0, f: 0, c: 0, na: 0 });
+  if (text) { draft.desc = draft.desc || text; $('msg').value = ''; }
+  renderComposer();
+  const inputs = $('rows').querySelectorAll('input[data-k=name]'); inputs[inputs.length - 1].focus();
+});
+$('addrow').addEventListener('click', () => { draft.items.push({ name: '', kcal: 0, p: 0, f: 0, c: 0, na: 0 }); renderTable(); });
+$('rows').addEventListener('input', e => {
+  const el = e.target; if (!el.dataset.k) return;
+  const it = draft.items[+el.dataset.i];
+  it[el.dataset.k] = el.dataset.k === 'name' ? el.value : Math.max(0, parseFloat(el.value) || 0);
+  renderTotal();
+});
+$('rows').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { draft.items.splice(+b.dataset.rm, 1); renderTable(); } });
+$('mealseg').addEventListener('change', e => { draft.meal = e.target.value; });
+$('reset').addEventListener('click', () => { draft = newDraft(); img = null; $('save-msg').textContent = ''; renderComposer(); });
+
+$('save').addEventListener('click', () => {
+  const items = (draft.items || []).filter(i => i.name.trim() || i.kcal > 0).map(i => ({ name: i.name.trim() || 'ไม่ระบุ', kcal: +i.kcal || 0, p: +i.p || 0, f: +i.f || 0, c: +i.c || 0, na: +i.na || 0 }));
+  if (!items.length) { $('save-msg').textContent = 'ยังไม่มีรายการให้บันทึก'; return; }
+  const meals = FT.load(FT.KEYS.meals, []);
+  const now = new Date();
+  const old = draft.id && meals.find(m => m.id === draft.id);
+  const entry = {
+    id: draft.id || now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+    date: old ? old.date : day,
+    time: old ? old.time : (day === FT.toISO(now) ? String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') : ''),
+    meal: draft.meal, items, desc: (draft.desc || '').slice(0, 300)
+  };
+  FT.save(FT.KEYS.meals, meals.filter(m => m.id !== entry.id).concat([entry]));
+  draft = newDraft(); img = null;
+  render();
+  $('save-msg').textContent = '';
+  toastLocal('บันทึกมื้อแล้ว · ' + FT.fmt0(FT.sumItems(items).kcal) + ' kcal');
+});
+function toastLocal(m) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3000); }
+
+$('meals').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+  const meals = FT.load(FT.KEYS.meals, []);
+  if (ed) {
+    const m = meals.find(x => x.id === ed.dataset.edit); if (!m) return;
+    draft = { id: m.id, meal: m.meal, history: [], view: [], items: m.items.map(i => Object.assign({}, i)), desc: m.desc || '' };
+    if (m.desc) draft.view.push({ role: 'me', text: m.desc });
+    renderComposer(); $('composer-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (dl) {
+    if (delArm !== dl.dataset.del) { delArm = dl.dataset.del; renderMeals(); return; }
+    FT.save(FT.KEYS.meals, meals.filter(m => m.id !== delArm)); delArm = null; render();
+  }
+});
+
+// ---------- เปลี่ยนวัน ----------
+const shift = n => { const d = FT.fromISO(day); d.setDate(d.getDate() + n); day = FT.toISO(d); delArm = null; render(); };
+$('prev').onclick = () => shift(-1);
+$('next').onclick = () => shift(1);
+$('today').onclick = () => { day = FT.toISO(new Date()); render(); };
+
+// ---------- ตั้งค่า AI ----------
+function renderAI(msg, bad) {
+  const k = Gemini.key;
+  $('ai-status').innerHTML = msg ? '<span style="color:var(--' + (bad ? 'bad' : 'ok') + ')">' + E(msg) + '</span>'
+    : k ? 'มี key แล้ว (…' + E(k.slice(-4)) + ') · โมเดล: ' + E(Gemini.model || 'เลือกอัตโนมัติตอนใช้งานครั้งแรก') : 'ยังไม่ได้ใส่ key';
+  $('howto').open = !k;
+  $('key').value = '';
+  $('key').placeholder = k ? 'มี key แล้ว · วาง key ใหม่ถ้าต้องการเปลี่ยน' : 'AIza…';
+}
+$('showkey').onclick = () => { const k = $('key'); k.type = k.type === 'password' ? 'text' : 'password'; $('showkey').textContent = k.type === 'password' ? 'แสดง' : 'ซ่อน'; };
+$('testkey').onclick = async () => {
+  const k = $('key').value.trim() || Gemini.key;
+  if (!k) { renderAI('วาง key ก่อน', true); return; }
+  if (!/^[A-Za-z0-9_\-]{20,}$/.test(k)) { renderAI('รูปแบบ key ไม่ถูกต้อง ต้องคัดลอกมาทั้งหมด ไม่มีช่องว่าง', true); return; }
+  $('testkey').disabled = true; $('ai-status').textContent = 'กำลังทดสอบ…';
+  try {
+    const { names, pick } = await Gemini.testKey(k);
+    Gemini.setKey(k);
+    const cur = names.includes(Gemini.model) ? Gemini.model : pick;
+    Gemini.setModel(cur);
+    $('model').innerHTML = names.filter(n => /gemini/i.test(n)).map(n => '<option' + (n === cur ? ' selected' : '') + '>' + E(n) + '</option>').join('');
+    $('model-f').hidden = false;
+    renderAI('ใช้งานได้ ✓ เลือกโมเดล ' + cur);
+  } catch (err) { renderAI(err.message, true); }
+  $('testkey').disabled = false; renderComposer();
+};
+$('model').onchange = e => { Gemini.setModel(e.target.value); renderAI('เปลี่ยนโมเดลเป็น ' + e.target.value); };
+$('delkey').onclick = () => { Gemini.setKey(''); Gemini.setModel(''); $('model-f').hidden = true; renderAI('ลบ key ออกจากเครื่องนี้แล้ว'); renderComposer(); };
+
+window.addEventListener('ft-data', () => { renderSummary(); renderMeals(); });
+renderAI();
+render();
+}
+</script>
+</body>
+</html>
