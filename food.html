@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/app.css?v=20261203a">
 <style>
 .daynav{display:flex;align-items:center;gap:8px}
 .daynav button{min-width:44px;padding:0 12px}
@@ -215,13 +215,14 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
   <p class="note">ตัวเลขจาก AI เป็นค่าประมาณ อาหารที่มีน้ำมันหรือน้ำตาลที่มองไม่เห็นอาจคลาดได้มาก แก้ตัวเลขก่อนบันทึกได้เสมอ</p>
 </main>
 
-<script src="assets/app.js"></script>
+<!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
+<script src="assets/app.js?v=20261203a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js"></script>
-<script src="assets/sync.js"></script>
-<script src="assets/gemini.js"></script>
+<script src="assets/firebase-config.js?v=20261203a"></script>
+<script src="assets/sync.js?v=20261203a"></script>
+<script src="assets/gemini.js?v=20261203a"></script>
 <script>
 {
 FT.nav('food');

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/app.css?v=20261203a">
 <style>
 .res .goal{font-size:18px;margin:6px 0 16px}
 .macro{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-top:16px;font-size:15px}
@@ -90,12 +90,13 @@ summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:
   <p class="note">ผลลัพธ์เป็นค่าประมาณสำหรับผู้ใหญ่สุขภาพทั่วไป ไม่เหมาะกับเด็ก หญิงตั้งครรภ์หรือให้นมบุตร และผู้มีโรคประจำตัว ควรปรึกษาแพทย์หรือนักโภชนาการ</p>
 </main>
 
-<script src="assets/app.js"></script>
+<!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
+<script src="assets/app.js?v=20261203a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js"></script>
-<script src="assets/sync.js"></script>
+<script src="assets/firebase-config.js?v=20261203a"></script>
+<script src="assets/sync.js?v=20261203a"></script>
 <script>
 {
 FT.nav('calories');
