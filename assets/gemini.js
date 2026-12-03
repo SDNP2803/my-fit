@@ -95,7 +95,7 @@ window.Gemini = (function () {
     'เมื่อผู้ใช้ส่งข้อความแก้ไขเพิ่มเติม ให้ตอบรายการทั้งหมดของมื้อนี้ใหม่ทั้งชุด ไม่ใช่เฉพาะส่วนที่แก้',
     'ตอบเป็น JSON ตาม schema เท่านั้น'
   ].join('\n');
-  const num = d => ({ type: 'number', description: d });
+  const numS = d => ({ type: 'number', description: d });
   const SCHEMA = {
     type: 'object',
     properties: {
@@ -107,8 +107,8 @@ window.Gemini = (function () {
           type: 'object',
           properties: {
             name: { type: 'string', description: 'ชื่ออาหารภาษาไทยพร้อมปริมาณโดยประมาณ' },
-            kcal: num('พลังงาน kcal'), protein: num('โปรตีน g'), fat: num('ไขมัน g'),
-            carb: num('คาร์โบไฮเดรต g'), sodium: num('โซเดียม mg')
+            kcal: numS('พลังงาน kcal'), protein: numS('โปรตีน g'), fat: numS('ไขมัน g'),
+            carb: numS('คาร์โบไฮเดรต g'), sodium: numS('โซเดียม mg')
           },
           required: ['name', 'kcal', 'protein', 'fat', 'carb', 'sodium']
         }
@@ -119,17 +119,18 @@ window.Gemini = (function () {
 
   // รูปแบบคำสั่งที่ลองตามลำดับ (แบบใหม่ → แบบเก่า → ไม่บังคับ schema)
   const MODES = {
-    format: (b) => { b.generationConfig = { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: SCHEMA } } }; },
-    jsonSchema: (b) => { b.generationConfig = { responseMimeType: 'application/json', responseJsonSchema: SCHEMA }; },
+    format: (b, t) => { b.generationConfig = { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: t.schema } } }; },
+    jsonSchema: (b, t) => { b.generationConfig = { responseMimeType: 'application/json', responseJsonSchema: t.schema }; },
     mime: (b) => { b.generationConfig = { responseMimeType: 'application/json' }; },
-    plain: (b) => {
+    plain: (b, t) => {
       delete b.systemInstruction;
-      b.contents[0].parts.unshift({ text: SYSTEM + '\nรูปแบบ JSON: ' + JSON.stringify(SCHEMA) });
+      b.contents[0].parts.unshift({ text: t.system + '\nรูปแบบ JSON: ' + JSON.stringify(t.schema) });
     }
   };
   const ORDER = ['format', 'jsonSchema', 'mime', 'plain'];
 
-  function parseAnswer(data) {
+  // ดึงข้อความ JSON ออกจากคำตอบของ Gemini
+  function jsonOf(data) {
     const cand = data && data.candidates && data.candidates[0];
     if (!cand) {
       const why = data && data.promptFeedback && data.promptFeedback.blockReason;
@@ -138,47 +139,65 @@ window.Gemini = (function () {
     const text = ((cand.content && cand.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
     const m = text.match(/\{[\s\S]*\}/);
     if (!m) throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse');
-    let j;
-    try { j = JSON.parse(m[0]); } catch (e) { throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse'); }
-    const n = v => { const x = parseFloat(v); return isFinite(x) && x >= 0 ? Math.round(x * 10) / 10 : 0; };
-    return {
+    try { return { j: JSON.parse(m[0]), raw: m[0] }; } catch (e) { throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse'); }
+  }
+  const num = v => { const x = parseFloat(v); return isFinite(x) && x >= 0 ? Math.round(x * 10) / 10 : 0; };
+
+  // งานที่ 1: ประเมินอาหาร
+  const FOOD = {
+    system: SYSTEM, schema: SCHEMA,
+    parse: ({ j, raw }) => ({
       isFood: j.is_food !== false,
       comment: String(j.comment || '').slice(0, 400),
       items: (Array.isArray(j.items) ? j.items : []).slice(0, 30).map(i => ({
         name: String(i.name || 'ไม่ระบุ').slice(0, 120),
-        kcal: n(i.kcal), p: n(i.protein), f: n(i.fat), c: n(i.carb), na: n(i.sodium)
+        kcal: num(i.kcal), p: num(i.protein), f: num(i.fat), c: num(i.carb), na: num(i.sodium)
       })),
-      raw: m[0]
-    };
-  }
+      raw
+    })
+  };
+  // งานที่ 2: คำแนะนำประจำวันจากสรุปที่กินทั้งวัน
+  const ADVICE = {
+    system: [
+      'คุณเป็นผู้ช่วยด้านโภชนาการที่เป็นมิตร ให้คำแนะนำสั้น ๆ ภาษาไทย จากสรุปอาหารที่ผู้ใช้กินในวันนั้นเทียบกับเป้าหมาย',
+      'headline: ประโยคสรุปภาพรวมของวัน 1 ประโยค น้ำเสียงให้กำลังใจ ไม่ตำหนิ',
+      'tips: 2–3 ข้อ แต่ละข้อสั้น ทำได้จริงในมื้อถัดไปหรือพรุ่งนี้ อ้างอิงตัวเลขจริง เช่น โปรตีนขาดไปเท่าไร โซเดียมเกินเท่าไร',
+      'ถ้าพลังงานต่ำกว่าเป้ามาก ให้แนะนำให้กินให้พอ ห้ามแนะนำให้อดอาหาร งดมื้อ หรือกินต่ำกว่าเป้า',
+      'ไม่วินิจฉัยโรค ไม่ให้คำแนะนำทางการแพทย์ ไม่แนะนำยาหรืออาหารเสริม',
+      'ตอบเป็น JSON ตาม schema เท่านั้น'
+    ].join('\n'),
+    schema: {
+      type: 'object',
+      properties: { headline: { type: 'string' }, tips: { type: 'array', items: { type: 'string' } } },
+      required: ['headline', 'tips']
+    },
+    parse: ({ j }) => ({
+      headline: String(j.headline || '').slice(0, 200),
+      tips: (Array.isArray(j.tips) ? j.tips : []).slice(0, 4).map(t => String(t).slice(0, 240))
+    })
+  };
 
-  // history: [{ role: 'user', text, img: {mime,b64} } | { role: 'model', raw }]
-  async function analyze(history) {
+  // ส่งคำขอ: เลือกโมเดล (อัตโนมัติสลับรุ่นเมื่อโควตาเต็ม) + ลองรูปแบบคำสั่งหลายแบบ
+  async function generate(contents, task, onStep = () => {}) {
     const key = get(LS.key);
     if (!key) throw new GeminiError('ยังไม่ได้ใส่ API key (ดูส่วน "ตั้งค่า AI" ด้านล่าง)', 'nokey');
     const chosen = get(LS.model);                     // '' = อัตโนมัติ
     let list = [];
     try { list = JSON.parse(get(LS.list) || '[]'); } catch (e) {}
-    if (!chosen && !list.length) { list = candidates(await listModels(key)); set(LS.list, JSON.stringify(list)); }
+    if (!chosen && !list.length) { onStep('กำลังหาโมเดลที่ใช้ได้'); list = candidates(await listModels(key)); set(LS.list, JSON.stringify(list)); }
     const auto = get(LS.auto);
     const models = chosen ? [chosen] : (auto ? [auto] : []).concat(list.filter(m => m !== auto));
-
-    const build = () => ({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: history.map(h => h.role === 'model'
-        ? { role: 'model', parts: [{ text: h.raw }] }
-        : { role: 'user', parts: [].concat(h.img ? [{ inlineData: { mimeType: h.img.mime, data: h.img.b64 } }] : [], [{ text: h.text || 'ประเมินอาหารในรูปนี้' }]) })
-    });
-
     if (!models.length) throw new GeminiError('ไม่พบโมเดล Gemini ที่ใช้ได้ ลองกด "ทดสอบ key" ใหม่', 'model');
     const known = get(LS.mode);
     const order = known ? [known].concat(ORDER.filter(x => x !== known)) : ORDER;
     let lastErr;
-    for (const model of models) {
+    for (const [n, model] of models.entries()) {
+      if (n) onStep('รุ่นก่อนหน้าไม่ว่าง กำลังลอง ' + model);
       for (const mode of order) {
-        const body = build(); MODES[mode](body);
+        const body = { systemInstruction: { parts: [{ text: task.system }] }, contents: JSON.parse(JSON.stringify(contents)) };
+        MODES[mode](body, task);
         try {
-          const out = parseAnswer(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body));
+          const out = task.parse(jsonOf(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body)));
           set(LS.mode, mode);
           if (!chosen) set(LS.auto, model);
           out.model = model;
@@ -189,10 +208,22 @@ window.Gemini = (function () {
           if (!(e.status === 400 && e.code !== 'key') && e.code !== 'parse') break;
         }
       }
-      // โหมดอัตโนมัติ: โควตาเต็ม / ไม่มีแบบฟรี / ไม่มีสิทธิ์ / ไม่พบโมเดล → ลองรุ่นถัดไป
+      // โหมดอัตโนมัติ: โควตาเต็ม / ไม่มีแบบฟรี / ไม่มีสิทธิ์ / ไม่พบโมเดล / ไม่ตอบ → ลองรุ่นถัดไป
       if (chosen || !['quota', 'model', 'forbidden', 'busy', 'timeout'].includes(lastErr && lastErr.code)) throw lastErr;
     }
     throw lastErr;
+  }
+
+  // history: [{ role: 'user', text, img: {mime,b64} } | { role: 'model', raw }]
+  function analyze(history, onStep) {
+    const contents = history.map(h => h.role === 'model'
+      ? { role: 'model', parts: [{ text: h.raw }] }
+      : { role: 'user', parts: [].concat(h.img ? [{ inlineData: { mimeType: h.img.mime, data: h.img.b64 } }] : [], [{ text: h.text || 'ประเมินอาหารในรูปนี้' }]) });
+    return generate(contents, FOOD, onStep);
+  }
+  // summary: ข้อความสรุปของวัน (ตัวเลข + รายการอาหาร) ที่หน้าเว็บเตรียมไว้
+  function advise(summary, onStep) {
+    return generate([{ role: 'user', parts: [{ text: summary }] }], ADVICE, onStep);
   }
 
   // ทดสอบ key: ดึงรายชื่อโมเดล แล้วลองส่งข้อความสั้น ๆ ทีละรุ่น จนเจอรุ่นที่ใช้ได้จริง (ฟรีตามโควตา)
@@ -222,6 +253,6 @@ window.Gemini = (function () {
     get autoModel() { return get(LS.auto); },
     remember: (list, pick) => { set(LS.list, JSON.stringify(list || [])); set(LS.auto, pick || ''); },
     get models() { try { return JSON.parse(get(LS.list) || '[]'); } catch (e) { return []; } },
-    testKey, analyze, shrinkImage, pickDefault, GeminiError
+    testKey, analyze, advise, shrinkImage, pickDefault, GeminiError
   };
 })();

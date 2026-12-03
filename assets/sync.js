@@ -77,14 +77,14 @@
   async function signOut() {
     await auth.signOut();
     // ล้างข้อมูลของบัญชีออกจากเครื่องนี้ (ข้อมูลยังอยู่ครบบนคลาวด์)
-    FT.saveLocal(K.plan, null); FT.saveLocal(K.weights, null); FT.saveLocal(K.meals, null); FT.saveLocal(K.avatar, null);
+    FT.saveLocal(K.plan, null); FT.saveLocal(K.weights, null); FT.saveLocal(K.meals, null); FT.saveLocal(K.avatar, null); FT.saveLocal(K.advice, null);
     localStorage.removeItem(SYNC_MARK);
     FT.emit();
     toast('ออกจากระบบแล้ว ข้อมูลยังอยู่บนคลาวด์ ล็อกอินอีกครั้งเพื่อดึงกลับมา');
   }
 
   // ---------- ข้อมูลแบบ "ค่าเดียว" เก็บเป็นฟิลด์ใน users/{uid} ----------
-  const FIELDS = { [K.plan]: 'plan', [K.timer]: 'timer', [K.avatar]: 'avatar' };
+  const FIELDS = { [K.plan]: 'plan', [K.timer]: 'timer', [K.avatar]: 'avatar', [K.advice]: 'advice' };
   // ---------- ข้อมูลแบบ "รายการ" เก็บเป็น collection ย่อย (1 รายการ = 1 document) ----------
   const COLLS = {
     [K.weights]: { name: 'weights', id: e => e.week,

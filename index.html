@@ -61,6 +61,7 @@
       <div class="track" id="track"><i id="fbar" style="width:0%"></i></div>
       <div class="sub" id="left"></div>
       <div id="macros" class="sub" style="margin-top:6px;font-size:14px"></div>
+      <div id="hadv" class="sub" style="margin-top:10px;font-size:14px;color:#9fe8c2"></div>
       <a class="btn" href="food.html" style="margin-top:14px;background:#fff;color:#14171b;border-color:#fff">บันทึกอาหาร</a>
     </div>
     <div>
@@ -156,6 +157,9 @@ function render() {
   $('fbar').style.width = Math.min(100, t.kcal / r.target * 100) + '%';
   $('track').classList.toggle('over', left < 0);
   $('left').textContent = left >= 0 ? 'เหลืออีก ' + FT.fmt0(left) + ' kcal' : 'เกินเป้า ' + FT.fmt0(-left) + ' kcal';
+  // คำแนะนำจาก AI ของวันนี้ (ถ้าเคยขอไว้ในหน้าอาหาร)
+  const adv = (FT.load(FT.KEYS.advice, {}) || {})[FT.toISO(new Date())];
+  $('hadv').textContent = adv && adv.headline ? 'AI: ' + adv.headline : '';
   $('macros').textContent = 'โปรตีน ' + FT.fmt0(t.p) + '/' + FT.fmt0(r.protein) + ' g · ไขมัน ' + FT.fmt0(t.f) + '/' + FT.fmt0(r.fat) + ' g · คาร์บ ' + FT.fmt0(t.c) + '/' + FT.fmt0(r.carb) + ' g';
 
   // น้ำหนัก
