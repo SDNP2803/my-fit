@@ -2,12 +2,13 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem('ft-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>บันทึกอาหาร · My Fit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261203b">
+<link rel="stylesheet" href="assets/app.css?v=20261203d">
 <style>
 .daynav{display:flex;align-items:center;gap:8px}
 .daynav button{min-width:44px;padding:0 12px}
@@ -117,7 +118,9 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(-
 kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--bg)}
 @media(hover:none){#pastehint{display:none}}
 .keyrow input{flex:1 1 260px}
-.trow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.trow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tline{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);margin:10px 0 0}.tline b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.linkbtn{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;padding:6px 2px}.linkbtn:focus-visible{outline:3px solid #5b9dff;outline-offset:2px;border-radius:4px}
 .trow label{font-size:14px;color:var(--mute)}
 .trow .hm{display:inline-flex;align-items:center;gap:4px}
 .trow .hm select{width:auto;min-width:4.2em;font-variant-numeric:tabular-nums}
@@ -152,7 +155,6 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
     <section class="card" id="composer-card">
       <h2 id="c-title">เพิ่มมื้ออาหาร</h2>
       <div class="seg" id="mealseg"></div>
-      <div class="trow"><label for="mh">เวลา</label><span class="hm"><select id="mh" aria-label="ชั่วโมง"></select><b>:</b><select id="mm" aria-label="นาที"></select></span><button type="button" id="mtime-now">ตอนนี้</button></div>
       <div id="nokey" class="notice" style="margin-top:12px" hidden>ยังไม่ได้ใส่ API key ของ Gemini ใช้ AI ไม่ได้ แต่กรอกเองได้ · <a href="#ai-settings">ไปตั้งค่า AI</a></div>
       <div class="thread" id="thread"></div>
       <div id="table-wrap" hidden>
@@ -167,6 +169,8 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
           <button type="button" id="reset">เริ่มใหม่</button>
           <button type="button" class="primary" id="save">บันทึกมื้อนี้</button>
         </div>
+        <p class="tline" id="tline"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="tshow"></span> · <button type="button" class="linkbtn" id="tedit">เปลี่ยน</button></p>
+        <div class="trow" id="trow" hidden><label for="mh">เวลาที่กิน</label><span class="hm"><select id="mh" aria-label="ชั่วโมง"></select><b>:</b><select id="mm" aria-label="นาที"></select></span><button type="button" id="mtime-now">ตอนนี้</button></div>
         <p class="note" id="save-msg" role="status"></p>
       </div>
       <form class="composer" id="cf">
@@ -234,13 +238,13 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261203b"></script>
+<script src="assets/app.js?v=20261203d"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261203b"></script>
-<script src="assets/sync.js?v=20261203b"></script>
-<script src="assets/gemini.js?v=20261203b"></script>
+<script src="assets/firebase-config.js?v=20261203d"></script>
+<script src="assets/sync.js?v=20261203d"></script>
+<script src="assets/gemini.js?v=20261203d"></script>
 <script>
 {
 FT.nav('food');
@@ -415,6 +419,7 @@ function renderComposer() {
   $('thumbrow').hidden = !img;
   if (img) $('thumb').src = img.dataUrl;
   setHM(draft.time != null ? draft.time : (day === FT.toISO(new Date()) ? nowHM() : ''));
+  renderTimeLine();
   renderMealSeg(); renderThread(); renderTable();
 }
 function render() { renderSummary(); renderMeals(); renderComposer(); }
@@ -519,6 +524,14 @@ function readHM() {
 }
 ['mh', 'mm'].forEach(id => $(id).addEventListener('change', () => { draft.time = readHM(); }));
 $('mtime-now').addEventListener('click', () => { draft.time = nowHM(); setHM(draft.time); });
+// แสดงเวลาเป็นข้อความเล็ก ๆ ใต้ปุ่มบันทึก กด "เปลี่ยน" ถึงจะกางช่องเลือก
+function renderTimeLine() {
+  const t = draft.time != null ? draft.time : (day === FT.toISO(new Date()) ? nowHM() : '');
+  $('tshow').innerHTML = t ? 'กินเวลา <b>' + E(t) + '</b>' : 'ไม่ระบุเวลา';
+  $('tedit').textContent = t ? 'เปลี่ยน' : 'ใส่เวลา';
+  $('tline').hidden = !!draft.timeOpen; $('trow').hidden = !draft.timeOpen;
+}
+$('tedit').addEventListener('click', () => { draft.timeOpen = true; renderTimeLine(); $('mh').focus(); });
 $('reset').addEventListener('click', () => { draft = newDraft(); img = null; $('save-msg').textContent = ''; renderComposer(); });
 
 $('save').addEventListener('click', () => {

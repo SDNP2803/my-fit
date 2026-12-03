@@ -16,8 +16,19 @@ window.FT = (function () {
     el.className = 'nav';
     el.innerHTML = '<a class="brand" href="./">My Fit</a><div class="links">' +
       PAGES.map(p => '<a href="' + p.href + '"' + (p.id === current ? ' aria-current="page"' : '') + '>' + p.label + '</a>').join('') +
-      '</div><div class="acct" id="acct"></div>';
+      '</div><div class="acct" id="acct"></div>' +
+      '<button type="button" class="themebtn" id="themebtn"></button>';
+    const b = document.getElementById('themebtn');
+    const paint = () => { const d = isDark(); b.innerHTML = d ? ICON_SUN : ICON_MOON; b.setAttribute('aria-label', d ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'); b.title = b.getAttribute('aria-label'); };
+    b.onclick = () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('ft-theme', t); } catch (e) {} paint(); };
+    paint();
+    // ถ้ายังไม่เคยเลือกเอง ให้ไอคอนเปลี่ยนตามเครื่องด้วย
+    try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint); } catch (e) {}
   }
+  // ---------- โหมดมืด/สว่าง (เก็บแยกแต่ละเครื่อง ไม่ซิงก์) ----------
+  function isDark() { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+  const ICON_SUN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const ICON_MOON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
 
   // ---------- เก็บ/อ่านข้อมูลในเบราว์เซอร์ ----------
   // ใช้คำนำหน้า ft- กันชื่อชนกับเว็บอื่นใน sdnp2803.github.io

@@ -141,6 +141,9 @@ window.Gemini = (function () {
     if (!m) throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse');
     try { return { j: JSON.parse(m[0]), raw: m[0] }; } catch (e) { throw new GeminiError('อ่านคำตอบของ AI ไม่ได้ ลองใหม่', 'parse'); }
   }
+  // แก้คำที่ AI สะกดผิดบ่อย (เฉพาะรูปที่ไม่มีทางเป็นคำถูก) + ลบคำลงท้ายซ้ำติดกัน
+  const TYPO = [[/ควรับ/g, 'ควรรับ'], [/(ครับ|ค่ะ)(\s*\1)+/g, '$1']];
+  const fixTh = t => TYPO.reduce((a, [re, to]) => a.replace(re, to), String(t || ''));
   const num = v => { const x = parseFloat(v); return isFinite(x) && x >= 0 ? Math.round(x * 10) / 10 : 0; };
 
   // งานที่ 1: ประเมินอาหาร
@@ -148,7 +151,7 @@ window.Gemini = (function () {
     system: SYSTEM, schema: SCHEMA,
     parse: ({ j, raw }) => ({
       isFood: j.is_food !== false,
-      comment: String(j.comment || '').slice(0, 400),
+      comment: fixTh(j.comment).slice(0, 400),
       items: (Array.isArray(j.items) ? j.items : []).slice(0, 30).map(i => ({
         name: String(i.name || 'ไม่ระบุ').slice(0, 120),
         kcal: num(i.kcal), p: num(i.protein), f: num(i.fat), c: num(i.carb), na: num(i.sodium)
@@ -172,8 +175,8 @@ window.Gemini = (function () {
       required: ['headline', 'tips']
     },
     parse: ({ j }) => ({
-      headline: String(j.headline || '').slice(0, 200),
-      tips: (Array.isArray(j.tips) ? j.tips : []).slice(0, 4).map(t => String(t).slice(0, 240))
+      headline: fixTh(j.headline).slice(0, 200),
+      tips: (Array.isArray(j.tips) ? j.tips : []).slice(0, 4).map(t => fixTh(t).slice(0, 240))
     })
   };
 
@@ -181,9 +184,11 @@ window.Gemini = (function () {
   function tone() {
     let p = 'ครับ';
     try { p = ((window.FT && FT.load(FT.KEYS.prefs, {})) || {}).polite || 'ครับ'; } catch (e) {}
-    return p === 'ค่ะ'
-      ? 'ใช้คำลงท้ายแบบผู้หญิงเสมอ: ประโยคบอกเล่าลงท้าย "ค่ะ" ประโยคคำถามลงท้าย "คะ" ห้ามใช้ "ครับ"'
-      : 'ใช้คำลงท้ายแบบผู้ชายเสมอ: ลงท้ายด้วย "ครับ" ห้ามใช้ "ค่ะ" "คะ" หรือ "นะคะ"';
+    const end = p === 'ค่ะ'
+      ? 'ผู้พูดเป็นผู้หญิง: ใส่ "ค่ะ" ครั้งเดียวท้ายข้อความ (ถ้าเป็นคำถามใช้ "คะ") ห้ามใช้ "ครับ"'
+      : 'ผู้พูดเป็นผู้ชาย: ใส่ "ครับ" ครั้งเดียวท้ายข้อความ ห้ามใช้ "ค่ะ" "คะ" หรือ "นะคะ"';
+    return end + '\nไม่ต้องใส่คำลงท้ายทุกประโยค ใส่แค่ท้ายสุดของแต่ละข้อความ (headline และ tips แต่ละข้อนับเป็นข้อความแยกกัน)' +
+      '\nเขียนภาษาไทยให้สะกดถูกต้องตามพจนานุกรม เป็นธรรมชาติแบบคนไทยพูด ระวังคำที่มีตัวอักษรซ้อน เช่น "ควรรับประทาน" (ร สองตัว)';
   }
 
   // ส่งคำขอ: เลือกโมเดล (อัตโนมัติสลับรุ่นเมื่อโควตาเต็ม) + ลองรูปแบบคำสั่งหลายแบบ
@@ -206,6 +211,7 @@ window.Gemini = (function () {
         const sys = task.system + '\n' + tone();
         const body = { systemInstruction: { parts: [{ text: sys }] }, contents: JSON.parse(JSON.stringify(contents)) };
         MODES[mode](body, Object.assign({}, task, { system: sys }));
+        body.generationConfig = Object.assign({ temperature: 0.4 }, body.generationConfig); // ต่ำลง = ภาษานิ่งขึ้น สะกดเพี้ยนน้อยลง
         try {
           const out = task.parse(jsonOf(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body)));
           set(LS.mode, mode);
