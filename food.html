@@ -117,6 +117,10 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(-
 kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--bg)}
 @media(hover:none){#pastehint{display:none}}
 .keyrow input{flex:1 1 260px}
+.trow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.trow label{font-size:14px;color:var(--mute)}
+.trow input#mtime{width:auto;min-width:7.5em;flex:0 0 auto}
+.trow button{min-height:40px}
 </style>
 </head>
 <body>
@@ -147,6 +151,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
     <section class="card" id="composer-card">
       <h2 id="c-title">เพิ่มมื้ออาหาร</h2>
       <div class="seg" id="mealseg"></div>
+      <div class="trow"><label for="mtime">เวลา</label><input type="time" id="mtime"><button type="button" id="mtime-now">ตอนนี้</button></div>
       <div id="nokey" class="notice" style="margin-top:12px" hidden>ยังไม่ได้ใส่ API key ของ Gemini ใช้ AI ไม่ได้ แต่กรอกเองได้ · <a href="#ai-settings">ไปตั้งค่า AI</a></div>
       <div class="thread" id="thread"></div>
       <div id="table-wrap" hidden>
@@ -243,7 +248,9 @@ const E = FT.esc;
 let day = FT.toISO(new Date());
 // ร่างมื้อที่กำลังทำ: แชต + รายการที่แก้ได้
 let draft = null, img = null, busy = false, delArm = null;
-const newDraft = () => ({ id: null, meal: FT.mealByTime(), history: [], view: [], items: null });
+const newDraft = () => ({ id: null, meal: FT.mealByTime(), time: null, history: [], view: [], items: null });
+// time: null = ยังไม่ได้แตะ → ใช้เวลาตอนกดบันทึก (ถ้าเป็นวันนี้)
+const nowHM = () => { const n = new Date(); return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
 draft = newDraft();
 
 // ---------- ตัวบอกความคืบหน้าระหว่าง AI คำนวณ ----------
@@ -406,6 +413,7 @@ function renderComposer() {
   $('msg').disabled = busy;
   $('thumbrow').hidden = !img;
   if (img) $('thumb').src = img.dataUrl;
+  $('mtime').value = draft.time != null ? draft.time : (day === FT.toISO(new Date()) ? nowHM() : '');
   renderMealSeg(); renderThread(); renderTable();
 }
 function render() { renderSummary(); renderMeals(); renderComposer(); }
@@ -496,6 +504,8 @@ $('rows').addEventListener('input', e => {
 });
 $('rows').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { draft.items.splice(+b.dataset.rm, 1); renderTable(); } });
 $('mealseg').addEventListener('change', e => { draft.meal = e.target.value; });
+['input', 'change'].forEach(ev => $('mtime').addEventListener(ev, e => { draft.time = e.target.value; }));
+$('mtime-now').addEventListener('click', () => { draft.time = nowHM(); $('mtime').value = draft.time; });
 $('reset').addEventListener('click', () => { draft = newDraft(); img = null; $('save-msg').textContent = ''; renderComposer(); });
 
 $('save').addEventListener('click', () => {
@@ -507,7 +517,7 @@ $('save').addEventListener('click', () => {
   const entry = {
     id: draft.id || now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
     date: old ? old.date : day,
-    time: old ? old.time : (day === FT.toISO(now) ? String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') : ''),
+    time: draft.time != null ? draft.time : old ? (old.time || '') : (day === FT.toISO(now) ? nowHM() : ''),
     meal: draft.meal, items, desc: (draft.desc || '').slice(0, 300)
   };
   FT.save(FT.KEYS.meals, meals.filter(m => m.id !== entry.id).concat([entry]));
@@ -525,7 +535,7 @@ $('meals').addEventListener('click', e => {
   const meals = FT.load(FT.KEYS.meals, []);
   if (ed) {
     const m = meals.find(x => x.id === ed.dataset.edit); if (!m) return;
-    draft = { id: m.id, meal: m.meal, history: [], view: [], items: m.items.map(i => Object.assign({}, i)), desc: m.desc || '' };
+    draft = { id: m.id, meal: m.meal, time: m.time || '', history: [], view: [], items: m.items.map(i => Object.assign({}, i)), desc: m.desc || '' };
     if (m.desc) draft.view.push({ role: 'me', text: m.desc });
     renderComposer(); $('composer-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (dl) {
