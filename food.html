@@ -119,11 +119,11 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
 @media(hover:none){#pastehint{display:none}}
 .keyrow input{flex:1 1 260px}
 .trow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-.tline{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);margin:10px 0 0}.tline b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.tline{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);margin:12px 0 0}.tline b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 .chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.chead h2{margin:0}
 .xbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;font-size:15px;flex:none}
 .xbtn.icon{width:40px;padding:0;margin-left:auto}
-.trow{gap:6px}
+.trow{gap:6px;margin-bottom:6px}
 .trow #mtime-now{padding:0 10px}
 @media(max-width:400px){.trow .hm select{min-width:0;padding-left:8px;padding-right:4px}}
 .linkbtn{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;padding:6px 2px}.linkbtn:focus-visible{outline:3px solid #5b9dff;outline-offset:2px;border-radius:4px}
@@ -169,14 +169,14 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
           <tbody id="rows"></tbody>
           <tfoot><tr><td>รวม</td><td id="tot" colspan="6"></td></tr></tfoot>
         </table>
+        <p class="tline" id="tline"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="tshow"></span> · <button type="button" class="linkbtn" id="tedit">เปลี่ยน</button></p>
+        <div class="trow" id="trow" hidden><label for="mh">เวลา</label><span class="hm"><select id="mh" aria-label="ชั่วโมง"></select><b>:</b><select id="mm" aria-label="นาที"></select></span><button type="button" id="mtime-now">ตอนนี้</button><button type="button" class="xbtn icon" id="tclose" aria-label="ปิดช่องเวลา" title="ปิด"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <div class="crow" style="margin-top:8px">
           <button type="button" id="addrow">+ เพิ่มรายการ</button>
           <span class="grow"></span>
           <button type="button" id="reset">เริ่มใหม่</button>
           <button type="button" class="primary" id="save">บันทึกมื้อนี้</button>
         </div>
-        <p class="tline" id="tline"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="tshow"></span> · <button type="button" class="linkbtn" id="tedit">เปลี่ยน</button></p>
-        <div class="trow" id="trow" hidden><label for="mh">เวลา</label><span class="hm"><select id="mh" aria-label="ชั่วโมง"></select><b>:</b><select id="mm" aria-label="นาที"></select></span><button type="button" id="mtime-now">ตอนนี้</button><button type="button" class="xbtn icon" id="tclose" aria-label="ปิดช่องเวลา" title="ปิด"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <p class="note" id="save-msg" role="status"></p>
       </div>
       <form class="composer" id="cf">
