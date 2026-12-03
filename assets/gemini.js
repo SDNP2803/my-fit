@@ -177,6 +177,15 @@ window.Gemini = (function () {
     })
   };
 
+  // คำลงท้ายตามที่ผู้ใช้ตั้งไว้ (ครับ/ค่ะ) ให้เหมือนกันทุกคำตอบ
+  function tone() {
+    let p = 'ครับ';
+    try { p = ((window.FT && FT.load(FT.KEYS.prefs, {})) || {}).polite || 'ครับ'; } catch (e) {}
+    return p === 'ค่ะ'
+      ? 'ใช้คำลงท้ายแบบผู้หญิงเสมอ: ประโยคบอกเล่าลงท้าย "ค่ะ" ประโยคคำถามลงท้าย "คะ" ห้ามใช้ "ครับ"'
+      : 'ใช้คำลงท้ายแบบผู้ชายเสมอ: ลงท้ายด้วย "ครับ" ห้ามใช้ "ค่ะ" "คะ" หรือ "นะคะ"';
+  }
+
   // ส่งคำขอ: เลือกโมเดล (อัตโนมัติสลับรุ่นเมื่อโควตาเต็ม) + ลองรูปแบบคำสั่งหลายแบบ
   async function generate(contents, task, onStep = () => {}) {
     const key = get(LS.key);
@@ -194,8 +203,9 @@ window.Gemini = (function () {
     for (const [n, model] of models.entries()) {
       if (n) onStep('รุ่นก่อนหน้าไม่ว่าง กำลังลอง ' + model);
       for (const mode of order) {
-        const body = { systemInstruction: { parts: [{ text: task.system }] }, contents: JSON.parse(JSON.stringify(contents)) };
-        MODES[mode](body, task);
+        const sys = task.system + '\n' + tone();
+        const body = { systemInstruction: { parts: [{ text: sys }] }, contents: JSON.parse(JSON.stringify(contents)) };
+        MODES[mode](body, Object.assign({}, task, { system: sys }));
         try {
           const out = task.parse(jsonOf(await call('/models/' + encodeURIComponent(model) + ':generateContent', key, body)));
           set(LS.mode, mode);

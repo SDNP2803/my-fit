@@ -21,7 +21,7 @@ window.FT = (function () {
 
   // ---------- เก็บ/อ่านข้อมูลในเบราว์เซอร์ ----------
   // ใช้คำนำหน้า ft- กันชื่อชนกับเว็บอื่นใน sdnp2803.github.io
-  const KEYS = { plan: 'ft-plan', weights: 'ft-weights', timer: 'set-timer-cfg', meals: 'ft-meals', avatar: 'ft-avatar', advice: 'ft-advice' };
+  const KEYS = { plan: 'ft-plan', weights: 'ft-weights', timer: 'set-timer-cfg', meals: 'ft-meals', avatar: 'ft-avatar', advice: 'ft-advice', prefs: 'ft-prefs' };
   // หมายเหตุ: API key ของ Gemini เก็บแยก (ft-gemini-key) ไม่อยู่ใน KEYS จึงไม่ซิงก์และไม่อยู่ในไฟล์สำรอง
   function load(key, fallback) {
     try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }

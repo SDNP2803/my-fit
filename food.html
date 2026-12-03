@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261203a">
+<link rel="stylesheet" href="assets/app.css?v=20261203b">
 <style>
 .daynav{display:flex;align-items:center;gap:8px}
 .daynav button{min-width:44px;padding:0 12px}
@@ -77,13 +77,19 @@
 .items tfoot td:first-child{text-align:left}
 /* ชื่อรายการเต็มแถวบน ตัวเลข 5 ช่องแถวล่าง (กล่องแคบ อ่านง่ายกว่าตารางแนวนอน) */
 .items thead{display:none}
-.items tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 34px;gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--line)}
-.items td{border:0;padding:0}
-.items td:first-child{grid-column:1/-1}
-.items td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}
-.items td:last-child{align-self:end}
+/* แถวบน: ชื่อรายการ + ปุ่มลบ · แถวล่าง: ตัวเลข 5 ช่อง (ป้ายบรรทัดเดียว ช่องจึงอยู่ระนาบเดียวกันทุกขนาดจอ) */
+.items tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--line);align-items:end}
+.items td{border:0;padding:0;order:2;min-width:0}
+.items td:first-child{grid-column:1/5;order:0}
+.items td:last-child{grid-column:5;order:1;justify-self:end;align-self:center}
+.items td[data-l]::before{content:attr(data-l);display:block;font-size:11px;line-height:1.3;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:clip}
+@media(max-width:380px){.items td[data-s]::before{content:attr(data-s)}}
+#tot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 6px;font-size:14px}
+#tot span{white-space:nowrap}
 .items tfoot tr{grid-template-columns:auto 1fr;border:0}
 .items tfoot td:first-child{grid-column:auto}
+.items tfoot td,.items tfoot td:last-child{order:0;grid-column:auto;justify-self:end;align-self:center}
+.items tfoot td:first-child{justify-self:start}
 /* รายการมื้อ */
 .meal{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
 .meal .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -186,6 +192,12 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
     <div id="ai-ready" hidden>
       <label class="field"><span>โมเดลที่ใช้</span><select id="model"></select>
         <small>แนะนำ "อัตโนมัติ": เว็บเลือก Flash ที่ใช้ฟรีได้กับ key ของคุณ ถ้าโควตาเต็มจะสลับไปรุ่นถัดไปเอง</small></label>
+      <div class="field"><span>AI ลงท้ายประโยคด้วย</span>
+        <div class="seg" id="polite">
+          <label><input type="radio" name="polite" value="ครับ"><span>ครับ</span></label>
+          <label><input type="radio" name="polite" value="ค่ะ"><span>ค่ะ</span></label>
+        </div>
+      </div>
       <div class="keyrow">
         <button type="button" id="changekey">เปลี่ยน key</button>
         <button type="button" id="delkey">ลบ key</button>
@@ -216,13 +228,13 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261203a"></script>
+<script src="assets/app.js?v=20261203b"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261203a"></script>
-<script src="assets/sync.js?v=20261203a"></script>
-<script src="assets/gemini.js?v=20261203a"></script>
+<script src="assets/firebase-config.js?v=20261203b"></script>
+<script src="assets/sync.js?v=20261203b"></script>
+<script src="assets/gemini.js?v=20261203b"></script>
 <script>
 {
 FT.nav('food');
@@ -291,6 +303,17 @@ async function askAdvice() {
   advBusy = false; renderAdvice();
 }
 let advErr = '';
+// มื้อเปลี่ยน (เพิ่ม/แก้/ลบ) → อัปเดตคำแนะนำให้เอง ถ้าวันนั้นเคยมีคำแนะนำแล้ว หรือเพิ่งบันทึกมื้อเย็น
+// รอ 1.5 วิ เผื่อแก้หลายอย่างติดกัน จะได้เรียก AI ครั้งเดียว
+let advTimer = null;
+function autoAdvice(date, isDinner) {
+  if (!Gemini.key || date !== day) return;
+  const had = (FT.load(FT.KEYS.advice, {}) || {})[date];
+  if (!had && !isDinner) return;
+  if (!dayMeals().length) return;
+  clearTimeout(advTimer);
+  advTimer = setTimeout(askAdvice, 1500);
+}
 function renderAdvice() {
   const el = $('advice'), meals = dayMeals();
   if (!meals.length) { el.innerHTML = ''; return; }
@@ -359,18 +382,19 @@ function renderThread() {
     : '<div class="bub ai' + (v.err ? ' err' : '') + '"><span class="who">AI</span>' + E(v.text) + '</div>').join('') +
     (busy ? '<div class="typing" aria-live="polite"><div class="row"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="typing-t">' + E(work.text()) + '</span><span class="secs" id="typing-s">0 วิ</span></div><div class="skel" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '');
 }
-const COLS = [['kcal', 'kcal'], ['p', 'โปรตีน'], ['f', 'ไขมัน'], ['c', 'คาร์บ'], ['na', 'โซเดียม']];
+// [ช่อง, ป้ายเต็ม, ป้ายสั้นสำหรับจอแคบ]
+const COLS = [['kcal', 'kcal', 'kcal'], ['p', 'โปรตีน', 'P g'], ['f', 'ไขมัน', 'F g'], ['c', 'คาร์บ', 'C g'], ['na', 'โซเดียม', 'Na mg']];
 function renderTable() {
   $('table-wrap').hidden = !draft.items;
   if (!draft.items) return;
   $('rows').innerHTML = draft.items.map((it, i) => '<tr><td><input data-i="' + i + '" data-k="name" value="' + E(it.name) + '" aria-label="ชื่อรายการ"></td>' +
-    COLS.map(c => '<td data-l="' + c[1] + (c[0] === 'na' ? ' mg' : c[0] === 'kcal' ? '' : ' g') + '"><input data-i="' + i + '" data-k="' + c[0] + '" type="number" inputmode="decimal" min="0" step="any" value="' + (it[c[0]] || 0) + '" aria-label="' + c[1] + '"></td>').join('') +
+    COLS.map(c => '<td data-l="' + c[1] + (c[0] === 'na' ? ' mg' : c[0] === 'kcal' ? '' : ' g') + '" data-s="' + c[2] + '"><input data-i="' + i + '" data-k="' + c[0] + '" type="number" inputmode="decimal" min="0" step="any" value="' + (it[c[0]] || 0) + '" aria-label="' + c[1] + '"></td>').join('') +
     '<td><button type="button" class="x" data-rm="' + i + '" aria-label="ลบรายการ">×</button></td></tr>').join('');
   renderTotal();
 }
 function renderTotal() {
   const s = FT.sumItems(draft.items || []);
-  $('tot').textContent = FT.fmt0(s.kcal) + ' kcal · P ' + FT.fmt0(s.p) + ' · F ' + FT.fmt0(s.f) + ' · C ' + FT.fmt0(s.c) + ' g · Na ' + FT.fmt0(s.na) + ' mg';
+  $('tot').innerHTML = [FT.fmt0(s.kcal) + ' kcal', 'P ' + FT.fmt0(s.p) + ' g', 'F ' + FT.fmt0(s.f) + ' g', 'C ' + FT.fmt0(s.c) + ' g', 'Na ' + FT.fmt0(s.na) + ' mg'].map(x => '<span>' + x + '</span>').join('<span aria-hidden="true">·</span>');
 }
 function renderComposer() {
   $('c-title').textContent = draft.id ? 'แก้ไขมื้อ' : 'เพิ่มมื้ออาหาร';
@@ -492,7 +516,7 @@ $('save').addEventListener('click', () => {
   $('save-msg').textContent = '';
   toastLocal('บันทึกมื้อแล้ว · ' + FT.fmt0(FT.sumItems(items).kcal) + ' kcal');
   // บันทึกมื้อเย็นแล้ว = น่าจะครบวัน → ขอคำแนะนำให้อัตโนมัติ (ถ้ามี key)
-  if (entry.meal === 'dinner' && Gemini.key) askAdvice();
+  autoAdvice(entry.date, entry.meal === 'dinner');
 });
 function toastLocal(m) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3000); }
 
@@ -506,7 +530,9 @@ $('meals').addEventListener('click', e => {
     renderComposer(); $('composer-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (dl) {
     if (delArm !== dl.dataset.del) { delArm = dl.dataset.del; renderMeals(); return; }
+    const gone = meals.find(m => m.id === delArm);
     FT.save(FT.KEYS.meals, meals.filter(m => m.id !== delArm)); delArm = null; render();
+    if (gone) autoAdvice(gone.date, false);
   }
 });
 
@@ -565,10 +591,21 @@ $('forcekey').onclick = () => {
   Gemini.setKey(k); Gemini.setModel(''); editingKey = false; $('key').value = ''; $('forcekey').hidden = true;
   renderAI('บันทึก key แล้ว (ยังไม่ได้ทดสอบ) ระบบจะลองหาโมเดลให้ตอนกด "ให้ AI คำนวณ" ครั้งแรก'); renderComposer();
 };
+// คำลงท้ายของ AI (ครับ/ค่ะ) เก็บในค่าตั้งของผู้ใช้ ซิงก์ข้ามเครื่อง
+function renderPolite() {
+  const v = (FT.load(FT.KEYS.prefs, {}) || {}).polite || 'ครับ';
+  const r = document.querySelector('input[name=polite][value="' + v + '"]'); if (r) r.checked = true;
+}
+$('polite').addEventListener('change', e => {
+  const p = Object.assign({}, FT.load(FT.KEYS.prefs, {}) || {}, { polite: e.target.value });
+  FT.save(FT.KEYS.prefs, p);
+  renderAI('ต่อจากนี้ AI จะลงท้ายด้วย "' + e.target.value + '"');
+});
 $('model').onchange = e => { Gemini.setModel(e.target.value); renderAI(e.target.value ? 'ใช้ ' + e.target.value + ' เท่านั้น (ไม่สลับรุ่นเองเมื่อโควตาเต็ม)' : 'ใช้แบบอัตโนมัติ'); };
 $('delkey').onclick = () => { Gemini.setKey(''); Gemini.setModel(''); editingKey = false; renderAI('ลบ key ออกจากเครื่องนี้แล้ว'); renderComposer(); };
 
-window.addEventListener('ft-data', () => { renderSummary(); renderMeals(); });
+window.addEventListener('ft-data', () => { renderSummary(); renderMeals(); renderPolite(); });
+renderPolite();
 renderAI();
 render();
 }
