@@ -14,8 +14,6 @@
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#b9c0c8;margin-top:8px}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
-.dark .msg{background:rgba(245,184,46,.18);color:#ffd88a}
-.dark .msg.good{background:rgba(95,211,154,.18);color:#9fe8c2}
 .plan{font-size:15px;line-height:1.8;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .plan b{font-weight:500}
 .up{color:var(--bad)}.down{color:var(--ok)}
@@ -28,15 +26,18 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.8}}
-.advice{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(95,211,154,.1);border:1px solid rgba(95,211,154,.3);font-size:15px}
-.advice .t{font-size:12px;font-weight:600;color:#5fd39a;letter-spacing:.02em;margin-bottom:4px;display:flex;gap:8px;align-items:center}
-.advice .h{color:#fff;font-weight:500}
-.advice ul{margin:6px 0 0;padding-left:1.2em;color:#cfd5db}
+.advice{margin-top:14px;padding:12px 14px;border-radius:14px;background:light-dark(#e9f7ef,rgba(95,211,154,.1));border:1px solid light-dark(#bfe6d0,rgba(95,211,154,.3));font-size:15px}
+.advice .t{font-size:12px;font-weight:600;color:light-dark(#1d7a4c,#5fd39a);letter-spacing:.02em;margin-bottom:4px;display:flex;gap:8px;align-items:center}
+.advice .h{color:var(--ink);font-weight:500}
+.advice ul{margin:6px 0 0;padding-left:1.2em;color:light-dark(#2f353c,#cfd5db)}
 .advice li{margin:3px 0}
 .advice.stale{opacity:.7}
-.advice button{min-height:36px;font-size:14px;padding:0 12px;background:transparent;color:#fff;border-color:rgba(255,255,255,.35);margin-top:8px}
-.advice .n{font-size:13px;color:#b9c0c8;margin-top:6px}
-.advice a{color:#fff}
+.advice button{min-height:36px;font-size:14px;padding:0 12px;margin-top:8px}
+.advice .n{font-size:13px;color:var(--mute);margin-top:6px}
+.advice a{color:inherit}
+.dots i{background:light-dark(#1d7a4c,#5fd39a)}
+#advice .msg{margin-top:12px}
+#advice .sub{color:var(--mute)}
 /* กล่อง "ควรชั่งวันไหนดี" */
 .tipbox{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:15px}
 .tipbox summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;list-style:none}
@@ -61,6 +62,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 <main class="page">
   <div class="head">
     <h1>บันทึกน้ำหนักรายสัปดาห์</h1>
+    <div id="advice" aria-live="polite"></div>
     <p>ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันพุธหลังเข้าห้องน้ำ</p>
   </div>
 
@@ -88,6 +90,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
             <li>อย่าเพิ่งตกใจกับ 1–2 สัปดาห์แรก ดูแนวโน้ม 3–4 สัปดาห์ขึ้นไปจะแม่นกว่า</li>
           </ul>
         </details>
+        <div id="aiadv" aria-live="polite"></div>
         <div class="plan" id="plan"></div>
       </form>
 
@@ -95,8 +98,6 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
         <div class="stats" id="stats"></div>
         <div class="fig"><svg id="chart" role="img" aria-label="กราฟน้ำหนักเทียบแผน"></svg></div>
         <div class="legend"><span><i style="background:#ff8a6b"></i>น้ำหนักจริง</span><span><i style="background:#8b939c"></i>ตามแผน</span><span><i style="background:#7fb2ff"></i>เป้าหมาย</span></div>
-        <div id="advice"></div>
-        <div id="aiadv"></div>
         <div class="btns">
           <button type="button" id="recalc">คำนวณเป้าแคลใหม่จากน้ำหนักล่าสุด</button>
         </div>
@@ -212,6 +213,7 @@ function renderAdvice(s) {
   const kcalPerKgWeek = FT.KCAL_PER_KG / 7;
   let m = '', cls = 'msg', apply = null;
   const tooFast = lose ? Math.max(rate * 1.5, plan.inp.w * 0.01) : rate * 1.5;
+  let offTarget = false;
   const f2 = n => (Math.round(n * 100) / 100).toFixed(2);
   if (actual < rate * 0.6) {
     const gap = rate - actual;
@@ -224,7 +226,7 @@ function renderAdvice(s) {
       : (lose ? 'ลดได้' : 'เพิ่มได้') + 'ช้ากว่าแผน (' + f2(actual) + ' จาก ' + f2(rate) + ' kg/สัปดาห์ ใน ' + s.recentSpan + ' สัปดาห์ล่าสุด). ';
     // ถ้าบันทึกอาหารพอ และกินจริงยังไม่ถึงเป้า → ให้กินให้ถึงเป้าก่อน ยังไม่ปรับเป้า
     const fs = foodStats(plan.startDate);
-    const offTarget = fs.days >= 7 && (lose ? fs.avg > r.target + 200 : fs.avg < r.target - 200);
+    offTarget = fs.days >= 7 && (lose ? fs.avg > r.target + 200 : fs.avg < r.target - 200);
     if (offTarget) m += 'อาหารที่บันทึกเฉลี่ย ' + FT.fmt0(fs.avg) + ' kcal/วัน ' + (lose ? 'สูงกว่า' : 'ต่ำกว่า') + 'เป้า ' + FT.fmt0(r.target) + ' ลองกินให้ใกล้เป้าก่อน แล้วดูผลอีก 2 สัปดาห์ค่อยปรับเป้า';
     else if (diff >= 50) { m += 'ถ้ากินตามเป้าได้จริงแล้ว ลอง' + (lose ? 'ลด' : 'เพิ่ม') + 'อีก ~' + diff + ' kcal เป็น ' + FT.fmt0(nt) + ' kcal/วัน' + (lose && nt <= r.floor ? ' (ขั้นต่ำที่ปลอดภัยแล้ว ถ้ายังไม่ลด ให้เพิ่มการเคลื่อนไหวแทน)' : ''); apply = nt; }
     else m += 'เป้าแคลอยู่ที่ขั้นต่ำที่ปลอดภัยแล้ว ลองเพิ่มการเคลื่อนไหวแทน';
@@ -238,7 +240,7 @@ function renderAdvice(s) {
   rule = { msg: m, apply, actual, rate };
   el.innerHTML = '<p class="' + cls + '">' + m + '</p>' +
     (apply ? '<div class="btns" style="margin-top:8px"><button type="button" id="apply">ใช้เป้าใหม่ ' + FT.fmt0(apply) + ' kcal</button></div>' : '') +
-    '<p class="sub" style="font-size:13px;margin:8px 0 0">คำแนะนำนี้คิดจากสมมติฐานว่ากินได้ตามเป้าจริง น้ำหนักแกว่งได้ 0.5–1 kg ตามน้ำและอาหารในวันนั้น</p>';
+    '<p class="sub" style="font-size:13px;margin:8px 0 0">' + (offTarget ? 'คิดจากอาหารที่บันทึกไว้ ถ้าบันทึกไม่ครบทุกมื้อ ค่าเฉลี่ยจะต่ำกว่าที่กินจริง' : 'คำแนะนำนี้คิดจากสมมติฐานว่ากินได้ตามเป้าจริง') + ' น้ำหนักแกว่งได้ 0.5–1 kg ตามน้ำและอาหารในวันนั้น</p>';
   if (apply) $('apply').onclick = () => {
     plan.res.target = apply; plan.adjusted = true; FT.save(FT.KEYS.plan, plan);
     $('recalc-msg').textContent = 'ปรับเป้าเป็น ' + FT.fmt0(apply) + ' kcal/วัน แล้ว';
