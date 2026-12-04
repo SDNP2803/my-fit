@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261203d">
+<link rel="stylesheet" href="assets/app.css?v=20261204a">
 <style>
 .fig{position:relative;height:300px;margin-top:16px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -22,6 +22,38 @@
 td button{min-height:36px;padding:0 12px;font-size:14px}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .dark .btns button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+/* กล่องคำแนะนำจาก AI (เหมือนหน้าอาหาร) */
+.dots{display:inline-flex;gap:4px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#5fd39a;animation:hop 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.8}}
+.advice{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(95,211,154,.1);border:1px solid rgba(95,211,154,.3);font-size:15px}
+.advice .t{font-size:12px;font-weight:600;color:#5fd39a;letter-spacing:.02em;margin-bottom:4px;display:flex;gap:8px;align-items:center}
+.advice .h{color:#fff;font-weight:500}
+.advice ul{margin:6px 0 0;padding-left:1.2em;color:#cfd5db}
+.advice li{margin:3px 0}
+.advice.stale{opacity:.7}
+.advice button{min-height:36px;font-size:14px;padding:0 12px;background:transparent;color:#fff;border-color:rgba(255,255,255,.35);margin-top:8px}
+.advice .n{font-size:13px;color:#b9c0c8;margin-top:6px}
+.advice a{color:#fff}
+/* กล่อง "ควรชั่งวันไหนดี" */
+.tipbox{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:15px}
+.tipbox summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;list-style:none}
+.tipbox summary::-webkit-details-marker{display:none}
+.tipbox summary::after{content:'+';margin-left:auto;font-size:20px;color:var(--mute)}
+.tipbox[open] summary::after{content:'−'}
+.tipbox ul{margin:0 0 12px;padding-left:1.2em;line-height:1.7}
+.tipbox li{margin:4px 0}
+.tipbox b{font-weight:500}
+/* ช่องวันที่แบบไทย: แสดงข้อความไทยเอง แล้ววางช่องวันที่ของเบราว์เซอร์ (โปร่งใส) ทับไว้ กดแล้วเปิดปฏิทินเหมือนเดิม */
+.dpick{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+.dpick svg{flex:none;color:var(--mute)}
+#d-show{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media(max-width:400px){.dow{display:none}}
+@media(max-width:360px){.dpick svg{display:none}.dpick{padding:0 10px}}
+.dpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.dpick:focus-within{outline:3px solid #5b9dff;outline-offset:1px}
 </style>
 </head>
 <body>
@@ -29,7 +61,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 <main class="page">
   <div class="head">
     <h1>บันทึกน้ำหนักรายสัปดาห์</h1>
-    <p>ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันจันทร์หลังเข้าห้องน้ำ</p>
+    <p>ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันพุธหลังเข้าห้องน้ำ</p>
   </div>
 
   <div id="noplan" class="card empty" hidden>
@@ -42,10 +74,20 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
       <form class="card" id="f" novalidate>
         <h2>บันทึกสัปดาห์นี้</h2>
         <div class="row2">
-          <label class="field"><span>วันที่ชั่ง</span><input id="d" type="date"><small id="d-n"></small></label>
+          <label class="field"><span>วันที่ชั่ง</span><span class="dpick"><span id="d-show"></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><input id="d" type="date" aria-label="วันที่ชั่ง"></span><small id="d-n"></small></label>
           <label class="field"><span>น้ำหนัก (kg)</span><input id="w" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="78.5"><small class="err-t" id="w-e"></small></label>
         </div>
         <button class="primary" id="add" type="submit" style="width:100%">บันทึก</button>
+        <details class="tipbox" id="tips">
+          <summary>ควรชั่งน้ำหนักวันไหนดี</summary>
+          <ul>
+            <li><b>เลือกวันประจำ 1 วัน</b> แล้วชั่งวันนั้นทุกสัปดาห์ น้ำหนักแกว่งได้วันละ 0.5–1.5 kg จากน้ำ เกลือ และอาหารในท้อง ถ้าเปลี่ยนวันไปมา ตัวเลขจะเทียบกันไม่ได้</li>
+            <li><b>ชั่งตอนเช้า</b> หลังเข้าห้องน้ำ ก่อนกินหรือดื่ม ใส่เสื้อผ้าแบบเดิม ใช้เครื่องชั่งเครื่องเดิม</li>
+            <li><b>แนะนำวันพุธ–ศุกร์</b> วันจันทร์มักได้ค่าสูงเกินจริงจากอาหารเค็มหรือคาร์บเยอะช่วงเสาร์อาทิตย์</li>
+            <li>ชั่งวันไหนก็ได้ในสัปดาห์ ระบบบันทึกเป็นสัปดาห์ของวันจันทร์นั้น (1 สัปดาห์ = 1 ค่า ชั่งซ้ำจะแทนค่าเดิม)</li>
+            <li>อย่าเพิ่งตกใจกับ 1–2 สัปดาห์แรก ดูแนวโน้ม 3–4 สัปดาห์ขึ้นไปจะแม่นกว่า</li>
+          </ul>
+        </details>
         <div class="plan" id="plan"></div>
       </form>
 
@@ -54,6 +96,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
         <div class="fig"><svg id="chart" role="img" aria-label="กราฟน้ำหนักเทียบแผน"></svg></div>
         <div class="legend"><span><i style="background:#ff8a6b"></i>น้ำหนักจริง</span><span><i style="background:#8b939c"></i>ตามแผน</span><span><i style="background:#7fb2ff"></i>เป้าหมาย</span></div>
         <div id="advice"></div>
+        <div id="aiadv"></div>
         <div class="btns">
           <button type="button" id="recalc">คำนวณเป้าแคลใหม่จากน้ำหนักล่าสุด</button>
         </div>
@@ -73,12 +116,13 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261203d"></script>
+<script src="assets/app.js?v=20261204a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261203d"></script>
-<script src="assets/sync.js?v=20261203d"></script>
+<script src="assets/firebase-config.js?v=20261204a"></script>
+<script src="assets/sync.js?v=20261204a"></script>
+<script src="assets/gemini.js?v=20261204a"></script>
 <script>
 {
 FT.nav('weight');
@@ -86,13 +130,22 @@ const $ = id => document.getElementById(id);
 let plan = FT.load(FT.KEYS.plan, null);
 let list = FT.load(FT.KEYS.weights, []);
 let delArm = null;
+let rule = null;   // ผลประเมินแบบสูตร (ส่งให้ AI ใช้ตัวเลขเดียวกัน)
 
 const sortList = () => list.sort((a, b) => a.week < b.week ? -1 : 1);
 const saveList = () => { sortList(); FT.save(FT.KEYS.weights, list); };
 const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + FT.fmt1(Math.abs(n));
 
+const TH_DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+// แสดงวันที่ในช่องเป็นแบบไทย เช่น "ศ. 4 ธ.ค. 2569"
+function showDate() {
+  const v = $('d').value, d = v && FT.fromISO(v);
+  $('d-show').innerHTML = d ? '<span class="dow">' + TH_DOW[d.getDay()] + ' </span>' + d.getDate() + ' ' + TH_MON[d.getMonth()] + ' ' + (d.getFullYear() + 543) : 'เลือกวันที่';
+}
 function weekOfInput() {
   const v = $('d').value;
+  showDate();
   return v ? FT.toISO(FT.weekStart(FT.fromISO(v))) : null;
 }
 function updateHint() {
@@ -147,6 +200,7 @@ function renderStats(s) {
 function renderAdvice(s) {
   const el = $('advice');
   el.innerHTML = '';
+  rule = null;
   const r = plan.res, rate = plan.lineRate ?? r.rate;
   if (r.goal === 'keep' || !rate) return;
   if (s.recentRate == null) {
@@ -158,13 +212,21 @@ function renderAdvice(s) {
   const kcalPerKgWeek = FT.KCAL_PER_KG / 7;
   let m = '', cls = 'msg', apply = null;
   const tooFast = lose ? Math.max(rate * 1.5, plan.inp.w * 0.01) : rate * 1.5;
+  const f2 = n => (Math.round(n * 100) / 100).toFixed(2);
   if (actual < rate * 0.6) {
     const gap = rate - actual;
-    let nt = lose ? r.target - gap * kcalPerKgWeek : r.target + gap * kcalPerKgWeek;
+    const step = Math.min(gap * kcalPerKgWeek, 300);   // ปรับทีละไม่เกิน 300 kcal แล้วดูผลก่อน
+    let nt = lose ? r.target - step : r.target + step;
     if (lose) nt = Math.max(nt, r.floor);
     const diff = Math.round(Math.abs(nt - r.target) / 10) * 10;
-    m = (lose ? 'ลดได้' : 'เพิ่มได้') + 'ช้ากว่าแผน (' + FT.fmt1(Math.max(0, actual)) + ' จาก ' + FT.fmt1(rate) + ' kg/สัปดาห์ ใน ' + s.recentSpan + ' สัปดาห์ล่าสุด). ';
-    if (diff >= 50) { m += 'ถ้ากินตามเป้าได้จริงแล้ว ลอง' + (lose ? 'ลด' : 'เพิ่ม') + 'อีก ~' + diff + ' kcal เป็น ' + FT.fmt0(nt) + ' kcal/วัน' + (lose && nt <= r.floor ? ' (ขั้นต่ำที่ปลอดภัยแล้ว ถ้ายังไม่ลด ให้เพิ่มการเคลื่อนไหวแทน)' : ''); apply = nt; }
+    m = actual < 0
+      ? 'น้ำหนักสวนทางแผน (' + (lose ? 'เพิ่มขึ้น' : 'ลดลง') + ' ' + f2(-actual) + ' kg/สัปดาห์ ทั้งที่แผนคือ' + (lose ? 'ลด' : 'เพิ่ม') + ' ' + f2(rate) + ' ใน ' + s.recentSpan + ' สัปดาห์ล่าสุด). '
+      : (lose ? 'ลดได้' : 'เพิ่มได้') + 'ช้ากว่าแผน (' + f2(actual) + ' จาก ' + f2(rate) + ' kg/สัปดาห์ ใน ' + s.recentSpan + ' สัปดาห์ล่าสุด). ';
+    // ถ้าบันทึกอาหารพอ และกินจริงยังไม่ถึงเป้า → ให้กินให้ถึงเป้าก่อน ยังไม่ปรับเป้า
+    const fs = foodStats(plan.startDate);
+    const offTarget = fs.days >= 7 && (lose ? fs.avg > r.target + 200 : fs.avg < r.target - 200);
+    if (offTarget) m += 'อาหารที่บันทึกเฉลี่ย ' + FT.fmt0(fs.avg) + ' kcal/วัน ' + (lose ? 'สูงกว่า' : 'ต่ำกว่า') + 'เป้า ' + FT.fmt0(r.target) + ' ลองกินให้ใกล้เป้าก่อน แล้วดูผลอีก 2 สัปดาห์ค่อยปรับเป้า';
+    else if (diff >= 50) { m += 'ถ้ากินตามเป้าได้จริงแล้ว ลอง' + (lose ? 'ลด' : 'เพิ่ม') + 'อีก ~' + diff + ' kcal เป็น ' + FT.fmt0(nt) + ' kcal/วัน' + (lose && nt <= r.floor ? ' (ขั้นต่ำที่ปลอดภัยแล้ว ถ้ายังไม่ลด ให้เพิ่มการเคลื่อนไหวแทน)' : ''); apply = nt; }
     else m += 'เป้าแคลอยู่ที่ขั้นต่ำที่ปลอดภัยแล้ว ลองเพิ่มการเคลื่อนไหวแทน';
   } else if (actual > tooFast) {
     const nt = lose ? r.target + (actual - rate) * kcalPerKgWeek : r.target - (actual - rate) * kcalPerKgWeek;
@@ -173,6 +235,7 @@ function renderAdvice(s) {
   } else {
     m = 'เป็นไปตามแผน (' + FT.fmt1(actual) + ' kg/สัปดาห์) ทำต่อแบบเดิมได้เลย'; cls = 'msg good';
   }
+  rule = { msg: m, apply, actual, rate };
   el.innerHTML = '<p class="' + cls + '">' + m + '</p>' +
     (apply ? '<div class="btns" style="margin-top:8px"><button type="button" id="apply">ใช้เป้าใหม่ ' + FT.fmt0(apply) + ' kcal</button></div>' : '') +
     '<p class="sub" style="font-size:13px;margin:8px 0 0">คำแนะนำนี้คิดจากสมมติฐานว่ากินได้ตามเป้าจริง น้ำหนักแกว่งได้ 0.5–1 kg ตามน้ำและอาหารในวันนั้น</p>';
@@ -213,6 +276,71 @@ function drawChart() {
   svg.innerHTML = s;
 }
 
+// ---------- คำแนะนำจาก AI ----------
+// เก็บไว้ใน ft-advice ช่อง "weight" (ซิงก์ข้ามเครื่องไปกับคำแนะนำอาหาร)
+let aiBusy = false, aiErr = '', aiTimer = null;
+const aiFp = () => JSON.stringify([list, plan.res.goal, Math.round(plan.res.target), plan.lineRate ?? plan.res.rate, plan.startDate]);
+const pad2 = n => String(n).padStart(2, '0');
+function foodStats(fromISO) {
+  // อาหารที่บันทึกตั้งแต่เริ่มแผน (ไม่เกิน 28 วันล่าสุด) ไม่นับวันนี้เพราะยังกินไม่ครบ
+  const meals = FT.load(FT.KEYS.meals, []) || [];
+  const today = FT.toISO(new Date());
+  const from = new Date(); from.setDate(from.getDate() - 28);
+  const start = FT.toISO(from) > fromISO ? FT.toISO(from) : fromISO;
+  const byDay = {};
+  meals.forEach(m => { if (m.date >= start && m.date < today) byDay[m.date] = (byDay[m.date] || 0) + FT.sumItems(m.items || []).kcal; });
+  const days = Object.keys(byDay), total = days.reduce((a, d) => a + byDay[d], 0);
+  const span = Math.max(1, Math.round((FT.fromISO(today) - FT.fromISO(start)) / 864e5));
+  return { days: days.length, span, avg: days.length ? total / days.length : null };
+}
+function aiSummary(s) {
+  const r = plan.res, i = plan.inp, rate = plan.lineRate ?? r.rate;
+  const goal = { lose: 'ลดน้ำหนัก', gain: 'เพิ่มน้ำหนัก', keep: 'คงน้ำหนัก' }[r.goal];
+  const weeks = s.last ? FT.weeksBetween(plan.startDate, s.last.week) : 0;
+  const fs = foodStats(plan.startDate);
+  const lines = [
+    'แผนที่ผู้ใช้เลือก: ' + goal + ' จาก ' + FT.fmt1(plan.startWeight) + ' → ' + FT.fmt1(i.tw) + ' kg' + (r.goal === 'keep' ? '' : ' · สัปดาห์ละ ' + rate.toFixed(2) + ' kg'),
+    'เริ่มแผนสัปดาห์ ' + FT.thDate(FT.fromISO(plan.startDate)) + ' · ผ่านมา ' + weeks + ' สัปดาห์',
+    'เป้าแคลปัจจุบัน ' + Math.round(r.target) + ' kcal/วัน · ขั้นต่ำที่ปลอดภัย ' + Math.round(r.floor) + ' kcal · TDEE จากสูตร ' + Math.round(r.tdee) + ' kcal',
+    'น้ำหนักรายสัปดาห์ (สัปดาห์: จริง / ตามแผน):',
+    ...list.map(e => '- ' + FT.thDate(FT.fromISO(e.week)) + ': ' + FT.fmt1(e.w) + ' / ' + FT.fmt1(FT.planWeightAt(plan, FT.weeksBetween(plan.startDate, e.week))) + ' kg'),
+    'เปลี่ยนจากเริ่ม: ' + signed(s.changed) + ' kg' + (s.avg != null ? ' · เฉลี่ย ' + signed(s.avg) + ' kg/สัปดาห์' : '') + (s.recentRate != null ? ' · ' + s.recentSpan + ' สัปดาห์ล่าสุด ' + signed(s.recentRate) + ' kg/สัปดาห์' : ''),
+    rule ? 'ผลประเมินของระบบ: ' + rule.msg.replace(/<[^>]+>/g, '') : 'ผลประเมินของระบบ: ข้อมูลยังไม่พอ (ต้องมีอย่างน้อย 3 ครั้งในช่วง 3–4 สัปดาห์)',
+    rule && rule.apply ? 'เป้าแคลที่ระบบแนะนำ: ' + Math.round(rule.apply) + ' kcal/วัน' : 'เป้าแคลที่ระบบแนะนำ: ไม่มี (ไม่ต้องเสนอตัวเลขใหม่)',
+    fs.days ? 'อาหารที่บันทึก: ' + fs.days + ' จาก ' + fs.span + ' วันล่าสุด · เฉลี่ยวันที่บันทึก ' + Math.round(fs.avg) + ' kcal/วัน (เทียบเป้า ' + Math.round(r.target) + ')' : 'อาหารที่บันทึก: ไม่มีข้อมูลในช่วงนี้'
+  ];
+  // ประมาณ TDEE จริงจากอาหาร + น้ำหนัก (เมื่อข้อมูลพอ)
+  if (fs.days >= 10 && s.recentRate != null) lines.push('TDEE จริงโดยประมาณจากข้อมูล: ' + Math.round(fs.avg - s.recentRate * FT.KCAL_PER_KG / 7) + ' kcal (ใช้ได้ถ้าบันทึกอาหารครบทุกมื้อ)');
+  return lines.join('\n');
+}
+async function askAI() {
+  if (aiBusy || !Gemini.key || !plan || !list.length) return;
+  aiBusy = true; aiErr = ''; renderAI(stats());
+  try {
+    const out = await Gemini.weightAdvise(aiSummary(stats()), () => {});
+    const all = FT.load(FT.KEYS.advice, {}) || {};
+    all.weight = { headline: out.headline, tips: out.tips, fp: aiFp(), at: Date.now() };
+    FT.save(FT.KEYS.advice, all);
+  } catch (err) { aiErr = err.message || String(err); }
+  aiBusy = false; renderAI(stats());
+}
+function renderAI(s) {
+  const el = $('aiadv');
+  if (!s.last) { el.innerHTML = ''; return; }
+  const a = (FT.load(FT.KEYS.advice, {}) || {}).weight;
+  const fresh = a && a.fp === aiFp();
+  const head = '<div class="t">คำแนะนำจาก AI' + (aiBusy ? ' <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>' : '') + '</div>';
+  if (aiBusy) { el.innerHTML = '<div class="advice">' + head + '<div class="n">กำลังเทียบน้ำหนักจริงกับแผน…</div></div>'; return; }
+  const E = FT.esc;
+  const btn = label => Gemini.key ? '<button type="button" id="ask-ai">' + label + '</button>' : '<div class="n">ใส่ API key ได้ที่ <a href="food.html#ai-settings">ตั้งค่า AI ในหน้าอาหาร</a></div>';
+  const err = aiErr ? '<div class="n" style="color:#ffb3a6">' + E(aiErr) + '</div>' : '';
+  el.innerHTML = a
+    ? '<div class="advice' + (fresh ? '' : ' stale') + '">' + head + '<div class="h">' + E(a.headline) + '</div><ul>' + a.tips.map(x => '<li>' + E(x) + '</li>').join('') + '</ul>' +
+      (fresh ? '' : '<div class="n">น้ำหนักหรือแผนเปลี่ยนหลังจากนี้</div>' + btn('อัปเดตคำแนะนำ')) + err + '</div>'
+    : '<div class="advice">' + head + '<div class="n">ให้ AI ดูน้ำหนักจริงเทียบกับแผน แล้วแนะนำว่าควรปรับอะไร</div>' + btn('ขอคำแนะนำจาก AI') + err + '</div>';
+  const b = document.getElementById('ask-ai'); if (b) b.onclick = askAI;
+}
+
 function renderRows() {
   const rows = list.slice().reverse();
   $('norows').hidden = rows.length > 0;
@@ -228,7 +356,7 @@ function renderRows() {
 function render() {
   renderPlan();
   const s = stats();
-  renderStats(s); renderAdvice(s); renderRows(); drawChart(); updateHint();
+  renderStats(s); renderAdvice(s); renderAI(s); renderRows(); drawChart(); updateHint();
 }
 
 if (!plan) { $('noplan').hidden = false; }
@@ -246,9 +374,14 @@ else {
     if (FT.fromISO($('d').value) > new Date()) { $('d-n').textContent = 'วันที่อยู่ในอนาคต'; return; }
     list = list.filter(x => x.week !== wk); list.push({ week: wk, w: Math.round(w * 10) / 10 });
     saveList(); $('w').value = ''; render();
+    if (Gemini.key) { clearTimeout(aiTimer); aiTimer = setTimeout(askAI, 1000); }
   });
   $('w').addEventListener('input', () => { $('w-e').textContent = ''; });
   $('d').addEventListener('input', updateHint);
+  ['input', 'change'].forEach(ev => $('d').addEventListener(ev, showDate));
+  // Chrome บนคอม: คลิกตรงไหนก็เปิดปฏิทิน (ไม่ใช่แค่ไอคอน)
+  $('d').addEventListener('click', e => { try { e.target.showPicker(); } catch (x) {} });
+  showDate();
   $('rows').addEventListener('click', e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     if (delArm !== b.dataset.del) { delArm = b.dataset.del; renderRows(); return; }

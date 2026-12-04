@@ -237,6 +237,25 @@ window.Gemini = (function () {
       : { role: 'user', parts: [].concat(h.img ? [{ inlineData: { mimeType: h.img.mime, data: h.img.b64 } }] : [], [{ text: h.text || 'ประเมินอาหารในรูปนี้' }]) });
     return generate(contents, FOOD, onStep);
   }
+  // งานที่ 3: คำแนะนำเรื่องน้ำหนัก เทียบผลจริงกับแผนที่ผู้ใช้เลือก
+  const WEIGHT = {
+    system: [
+      'คุณเป็นโค้ชด้านน้ำหนักและโภชนาการที่เป็นมิตร ภาษาไทย อ่านข้อมูลแผนและน้ำหนักจริงรายสัปดาห์ของผู้ใช้ แล้วแนะนำว่าควรปรับอย่างไร',
+      'ตัวเลขทุกตัวในข้อมูลคำนวณมาแล้ว ให้ใช้ตามนั้น ห้ามคำนวณใหม่หรือแต่งตัวเลขขึ้นเอง โดยเฉพาะเป้าแคลที่แนะนำ ใช้ค่า "เป้าแคลที่ระบบแนะนำ" เท่านั้น ถ้าไม่มีค่านี้ ห้ามเสนอตัวเลขเป้าแคลใหม่',
+      'headline: 1 ประโยค บอกว่าตอนนี้เป็นไปตามแผนไหม (เร็วไป ช้าไป สวนทาง หรือตรงแผน) น้ำเสียงให้กำลังใจ ไม่ตำหนิ',
+      'tips: 2–4 ข้อ สั้น ทำได้จริง เช่น ถ้าน้ำหนักสวนทางกับแผน ให้ดูก่อนว่ากินได้ตามเป้าจริงไหม (ใช้ข้อมูลอาหารที่บันทึกถ้ามี) แล้วค่อยปรับเป้า',
+      'ถ้าบันทึกอาหารน้อยวัน ให้บอกว่าข้อมูลอาหารยังไม่พอสรุป และแนะนำให้บันทึกให้ครบขึ้น',
+      'ถ้าข้อมูลน้ำหนักยังน้อยกว่า 3 สัปดาห์ ให้บอกว่าน้ำหนัก 1–2 สัปดาห์แรกแกว่งจากน้ำได้มาก ยังไม่ควรรีบปรับเป้า',
+      'ห้ามแนะนำให้อดอาหาร งดมื้อ หรือกินต่ำกว่าขั้นต่ำที่ปลอดภัย ห้ามแนะนำยา อาหารเสริม หรือวินิจฉัยโรค ถ้าน้ำหนักลดเร็วผิดปกติหรือลดทั้งที่ตั้งใจเพิ่มต่อเนื่องหลายสัปดาห์ ให้แนะนำให้ปรึกษาแพทย์ได้',
+      'ตอบเป็น JSON ตาม schema เท่านั้น'
+    ].join('\n'),
+    schema: ADVICE.schema,
+    parse: ADVICE.parse
+  };
+  function weightAdvise(summary, onStep) {
+    return generate([{ role: 'user', parts: [{ text: summary }] }], WEIGHT, onStep);
+  }
+
   // summary: ข้อความสรุปของวัน (ตัวเลข + รายการอาหาร) ที่หน้าเว็บเตรียมไว้
   function advise(summary, onStep) {
     return generate([{ role: 'user', parts: [{ text: summary }] }], ADVICE, onStep);
@@ -269,6 +288,6 @@ window.Gemini = (function () {
     get autoModel() { return get(LS.auto); },
     remember: (list, pick) => { set(LS.list, JSON.stringify(list || [])); set(LS.auto, pick || ''); },
     get models() { try { return JSON.parse(get(LS.list) || '[]'); } catch (e) { return []; } },
-    testKey, analyze, advise, shrinkImage, pickDefault, GeminiError
+    testKey, analyze, advise, weightAdvise, shrinkImage, pickDefault, GeminiError
   };
 })();
