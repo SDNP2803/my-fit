@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261204a">
+<link rel="stylesheet" href="assets/app.css?v=20261205a">
 <style>
 .daynav{display:flex;align-items:center;gap:8px}
 .daynav button{min-width:44px;padding:0 12px}
@@ -32,7 +32,10 @@
 .bub{max-width:88%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .bub.me{align-self:flex-end;background:var(--sel);color:var(--sel-ink);border-bottom-right-radius:6px}
 .bub.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:6px}
-.bub img{display:block;max-width:180px;max-height:180px;border-radius:10px;margin-bottom:6px}
+.bub img{display:block;max-width:180px;max-height:180px;border-radius:10px}
+.bub .pics{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.bub .pics img{max-width:110px;max-height:110px}
+.bub .pics img:only-child{max-width:180px;max-height:180px}
 .bub.err{border-color:var(--bad);color:var(--bad)}
 .bub .who{display:block;font-size:12px;font-weight:600;letter-spacing:.02em;margin-bottom:2px;color:#5fd39a}
 /* กำลังประมวลผล: จุดเด้ง + ข้อความเปลี่ยนตามขั้น + โครงตารางกระพริบ */
@@ -65,7 +68,11 @@
 .crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .crow .grow{flex:1 1 auto}
 .thumb{position:relative;display:inline-block}
-.thumb img{height:64px;border-radius:10px;display:block}
+.thumb img{height:64px;max-width:96px;object-fit:cover;border-radius:10px;display:block}
+.thumb .no{position:absolute;left:4px;bottom:4px;font-size:11px;line-height:1;padding:3px 5px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff}
+#thumbrow{gap:14px}
+@media(max-width:360px){.thumb img{max-width:66px;height:58px}#thumbrow{gap:12px}}
+#thumbhint{font-size:13px;color:var(--mute);flex-basis:100%}
 .thumb button{position:absolute;top:-8px;right:-8px;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:14px}
 /* ตารางแก้ไขได้ */
 .items{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
@@ -180,11 +187,11 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
         <p class="note" id="save-msg" role="status"></p>
       </div>
       <form class="composer" id="cf">
-        <div class="crow" id="thumbrow" hidden><span class="thumb"><img id="thumb" alt="รูปที่เลือก"><button type="button" id="rmimg" aria-label="เอารูปออก">×</button></span></div>
+        <div class="crow" id="thumbrow" hidden></div>
         <textarea id="msg" placeholder="เช่น กะเพราหมูสับ ไข่ดาวกรอบ ข้าวเกือบ 2 ทัพพี ผัดแห้ง ตักพริกน้ำปลาไปด้วย"></textarea>
         <div class="crow">
           <label class="btn" for="file">ถ่าย/เลือกรูป</label>
-          <input type="file" id="file" accept="image/*" hidden>
+          <input type="file" id="file" accept="image/*" multiple hidden>
           <button type="button" id="pastebtn" hidden>วางรูป</button>
           <button type="button" id="manual">กรอกเอง</button>
           <span class="grow"></span>
@@ -244,13 +251,13 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261204a"></script>
+<script src="assets/app.js?v=20261205a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261204a"></script>
-<script src="assets/sync.js?v=20261204a"></script>
-<script src="assets/gemini.js?v=20261204a"></script>
+<script src="assets/firebase-config.js?v=20261205a"></script>
+<script src="assets/sync.js?v=20261205a"></script>
+<script src="assets/gemini.js?v=20261205a"></script>
 <script>
 {
 FT.nav('food');
@@ -258,7 +265,8 @@ const $ = id => document.getElementById(id);
 const E = FT.esc;
 let day = FT.toISO(new Date());
 // ร่างมื้อที่กำลังทำ: แชต + รายการที่แก้ได้
-let draft = null, img = null, busy = false, delArm = null;
+let draft = null, imgs = [], busy = false, delArm = null;
+const MAX_IMGS = 3;
 const newDraft = () => ({ id: null, meal: FT.mealByTime(), time: null, history: [], view: [], items: null });
 // time: null = ยังไม่ได้แตะ → ใช้เวลาตอนกดบันทึก (ถ้าเป็นวันนี้)
 const nowHM = () => { const n = new Date(); return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
@@ -396,7 +404,7 @@ function renderMealSeg() {
 }
 function renderThread() {
   $('thread').innerHTML = draft.view.map(v => v.role === 'me'
-    ? '<div class="bub me">' + (v.img ? '<img src="' + v.img + '" alt="รูปอาหารที่ส่ง">' : '') + E(v.text) + '</div>'
+    ? '<div class="bub me">' + ((v.imgs || (v.img ? [v.img] : [])).length ? '<div class="pics">' + (v.imgs || [v.img]).map((u, k, a) => '<img src="' + u + '" alt="รูปอาหารที่ส่ง' + (a.length > 1 ? ' ' + (k + 1) : '') + '">').join('') + '</div>' : '') + E(v.text) + '</div>'
     : '<div class="bub ai' + (v.err ? ' err' : '') + '"><span class="who">AI</span>' + E(v.text) + '</div>').join('') +
     (busy ? '<div class="typing" aria-live="polite"><div class="row"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="typing-t">' + E(work.text()) + '</span><span class="secs" id="typing-s">0 วิ</span></div><div class="skel" aria-hidden="true"><i></i><i></i><i></i></div></div>' : '');
 }
@@ -424,8 +432,11 @@ function renderComposer() {
   $('send').disabled = busy;
   $('send').innerHTML = busy ? '<span class="spin" aria-hidden="true"></span> กำลังคำนวณ…' : E(draft.history.length ? 'ส่งแก้ไข' : 'ให้ AI คำนวณ');
   $('msg').disabled = busy;
-  $('thumbrow').hidden = !img;
-  if (img) $('thumb').src = img.dataUrl;
+  $('thumbrow').hidden = !imgs.length;
+  $('thumbrow').innerHTML = imgs.map((im, k) => '<span class="thumb"><img src="' + im.dataUrl + '" alt="รูปที่ ' + (k + 1) + '">' +
+    (imgs.length > 1 ? '<span class="no">' + (k + 1) + '</span>' : '') +
+    '<button type="button" data-rm="' + k + '" aria-label="เอารูปที่ ' + (k + 1) + ' ออก">×</button></span>').join('') +
+    '<span id="thumbhint">' + (imgs.length > 1 ? 'ถ้าเป็นรูปก่อน–หลังกิน ให้รูปที่ 1 เป็นก่อนกิน AI จะหักส่วนที่เหลือให้' : 'แนบได้อีก ' + (MAX_IMGS - imgs.length) + ' รูป เช่น รูปหลังกิน เพื่อหักส่วนที่เหลือ') + '</span>';
   setHM(draft.time != null ? draft.time : (day === FT.toISO(new Date()) ? nowHM() : ''));
   renderTimeLine();
   renderMealSeg(); renderThread(); renderTable();
@@ -438,14 +449,14 @@ $('cf').addEventListener('submit', async e => {
   if (busy) return;
   const text = $('msg').value.trim();
   $('c-err').textContent = '';
-  if (!text && !img) { $('c-err').textContent = 'ใส่รูปหรือพิมพ์รายละเอียดก่อน'; return; }
+  if (!text && !imgs.length) { $('c-err').textContent = 'ใส่รูปหรือพิมพ์รายละเอียดก่อน'; return; }
   if (!Gemini.key) { $('c-err').textContent = 'ยังไม่ได้ใส่ API key · ใช้ปุ่ม "กรอกเอง" ได้'; return; }
   // แก้มื้อเก่าที่ไม่มีประวัติแชต → แนบรายการเดิมไปด้วย ให้ AI รู้บริบท
   const ctx = !draft.history.length && draft.items && draft.items.length
     ? 'มื้อนี้บันทึกไว้แล้วดังนี้: ' + draft.items.map(i => i.name + ' ' + i.kcal + ' kcal').join(', ') + '\nช่วยแก้ตามนี้: ' : '';
-  draft.history.push({ role: 'user', text: ctx + text, img: img ? { mime: img.mime, b64: img.b64 } : null });
-  draft.view.push({ role: 'me', text, img: img ? img.dataUrl : null });
-  const sent = img; img = null; $('msg').value = '';
+  draft.history.push({ role: 'user', text: ctx + (text || (imgs.length > 1 ? 'ประเมินอาหารในรูปเหล่านี้' : '')), imgs: imgs.map(i => ({ mime: i.mime, b64: i.b64 })) });
+  draft.view.push({ role: 'me', text, imgs: imgs.map(i => i.dataUrl) });
+  const sent = imgs; imgs = []; $('msg').value = '';
   busy = true; work.start(!!sent); renderComposer();
   try {
     const out = await Gemini.analyze(draft.history, m => work.note(m));
@@ -459,7 +470,7 @@ $('cf').addEventListener('submit', async e => {
     }
   } catch (err) {
     draft.history.pop(); draft.view.pop();       // ส่งไม่สำเร็จ → คืนข้อความให้แก้แล้วส่งใหม่
-    $('msg').value = text; img = sent;
+    $('msg').value = text; imgs = sent;
     $('c-err').textContent = err.message || String(err);
   }
   busy = false; work.stop(); renderComposer();
@@ -467,26 +478,35 @@ $('cf').addEventListener('submit', async e => {
 $('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('cf').requestSubmit(); });
 
 // ---------- รับรูป: เลือกไฟล์ / วาง (Ctrl+V) / ลากมาวาง / ปุ่มวางรูป ----------
-async function setImage(f) {
-  if (!f || !/^image\//.test(f.type)) { $('c-err').textContent = 'ต้องเป็นไฟล์รูปภาพ'; return; }
+// แนบได้สูงสุด 3 รูป (เช่น ก่อนกิน + หลังกิน) · รูปถูกย่อเหลือ 1024px ก่อนส่ง
+async function addImages(files) {
+  files = [...files].filter(f => f && /^image\//.test(f.type));
+  if (!files.length) { $('c-err').textContent = 'ต้องเป็นไฟล์รูปภาพ'; return; }
   $('c-err').textContent = '';
-  try { img = await Gemini.shrinkImage(f); } catch (err) { $('c-err').textContent = err.message; }
+  const room = MAX_IMGS - imgs.length;
+  if (room <= 0) { $('c-err').textContent = 'แนบได้สูงสุด ' + MAX_IMGS + ' รูป ลบรูปเดิมก่อน'; return; }
+  if (files.length > room) $('c-err').textContent = 'แนบได้สูงสุด ' + MAX_IMGS + ' รูป ใช้แค่ ' + room + ' รูปแรก';
+  for (const f of files.slice(0, room)) {
+    try { imgs.push(await Gemini.shrinkImage(f)); } catch (err) { $('c-err').textContent = err.message; }
+  }
   renderComposer();
 }
-$('file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) setImage(f); });
+const setImage = f => addImages([f]);
+$('file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) addImages(fs); });
+$('thumbrow').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; imgs.splice(+b.dataset.rm, 1); $('c-err').textContent = ''; renderComposer(); });
 // วางรูปจากคลิปบอร์ดได้ทั้งหน้า (ยกเว้นตอนพิมพ์ในช่อง key) · ถ้าคลิปบอร์ดเป็นข้อความ ปล่อยให้วางตามปกติ
 document.addEventListener('paste', e => {
   if (e.target.id === 'key' || (e.target.closest && e.target.closest('#rows'))) return;
-  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.kind === 'file' && /^image\//.test(i.type));
-  if (!item) return;
+  const items = [...(e.clipboardData ? e.clipboardData.items : [])].filter(i => i.kind === 'file' && /^image\//.test(i.type));
+  if (!items.length) return;
   e.preventDefault();
-  setImage(item.getAsFile());
+  addImages(items.map(i => i.getAsFile()));
   $('composer-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 const card = $('composer-card');
 ['dragenter', 'dragover'].forEach(t => card.addEventListener(t, e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); card.classList.add('drop'); } }));
 ['dragleave', 'drop'].forEach(t => card.addEventListener(t, () => card.classList.remove('drop')));
-card.addEventListener('drop', e => { const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); setImage(f); } });
+card.addEventListener('drop', e => { const fs = [...e.dataTransfer.files].filter(x => /^image\//.test(x.type)); if (fs.length) { e.preventDefault(); addImages(fs); } });
 // ปุ่ม "วางรูป" สำหรับเครื่องที่ไม่มีคีย์บอร์ด (เบราว์เซอร์จะถามสิทธิ์อ่านคลิปบอร์ดครั้งแรก)
 if (navigator.clipboard && navigator.clipboard.read) {
   $('pastebtn').hidden = false;
@@ -500,7 +520,6 @@ if (navigator.clipboard && navigator.clipboard.read) {
     } catch (err) { $('c-err').textContent = 'อ่านคลิปบอร์ดไม่ได้ (ไม่ได้อนุญาต) ลองกด Ctrl+V แทน'; }
   };
 }
-$('rmimg').addEventListener('click', () => { img = null; renderComposer(); });
 $('manual').addEventListener('click', () => {
   if (!draft.items) draft.items = [];
   const text = $('msg').value.trim();
@@ -541,9 +560,9 @@ function renderTimeLine() {
 }
 $('tclose').addEventListener('click', () => { draft.timeOpen = false; renderTimeLine(); $('tedit').focus(); });
 // ปิดโหมดแก้ไข: ทิ้งสิ่งที่แก้ (ยังไม่บันทึก) แล้วกลับไปเป็น "เพิ่มมื้ออาหาร"
-$('cancel-edit').addEventListener('click', () => { draft = newDraft(); img = null; $('save-msg').textContent = ''; $('c-err').textContent = ''; renderComposer(); });
+$('cancel-edit').addEventListener('click', () => { draft = newDraft(); imgs = []; $('save-msg').textContent = ''; $('c-err').textContent = ''; renderComposer(); });
 $('tedit').addEventListener('click', () => { draft.timeOpen = true; renderTimeLine(); $('mh').focus(); });
-$('reset').addEventListener('click', () => { draft = newDraft(); img = null; $('save-msg').textContent = ''; renderComposer(); });
+$('reset').addEventListener('click', () => { draft = newDraft(); imgs = []; $('save-msg').textContent = ''; renderComposer(); });
 
 $('save').addEventListener('click', () => {
   const items = (draft.items || []).filter(i => i.name.trim() || i.kcal > 0).map(i => ({ name: i.name.trim() || 'ไม่ระบุ', kcal: +i.kcal || 0, p: +i.p || 0, f: +i.f || 0, c: +i.c || 0, na: +i.na || 0 }));
@@ -558,7 +577,7 @@ $('save').addEventListener('click', () => {
     meal: draft.meal, items, desc: (draft.desc || '').slice(0, 300)
   };
   FT.save(FT.KEYS.meals, meals.filter(m => m.id !== entry.id).concat([entry]));
-  draft = newDraft(); img = null;
+  draft = newDraft(); imgs = [];
   render();
   $('save-msg').textContent = '';
   toastLocal('บันทึกมื้อแล้ว · ' + FT.fmt0(FT.sumItems(items).kcal) + ' kcal');
@@ -576,7 +595,7 @@ $('meals').addEventListener('click', e => {
     if (busy) return;
     const from = (m.date === FT.toISO(new Date()) ? 'วันนี้' : FT.thDate(FT.fromISO(m.date))) + (m.time ? ' ' + m.time : '');
     const mealName = (FT.MEALS.find(x => x.id === m.meal) || {}).label || '';
-    day = FT.toISO(new Date()); delArm = null; img = null;
+    day = FT.toISO(new Date()); delArm = null; imgs = [];
     draft = newDraft();
     draft.meal = m.meal;
     draft.items = m.items.map(i => Object.assign({}, i));
