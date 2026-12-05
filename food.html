@@ -386,7 +386,7 @@ function renderMeals() {
     const label = (FT.MEALS.find(x => x.id === m.meal) || {}).label || '';
     return '<div class="meal"><div class="hd"><span class="mp ' + E(m.meal) + '"><em>' + E(label) + '</em>' + (m.time ? '<span class="tm">' + E(m.time) + '</span>' : '') + '</span><span class="kc">' + FT.fmt0(s.kcal) + ' <small>kcal</small></span></div>' +
       '<ul>' + (m.items || []).map(i => '<li><span>' + E(i.name) + '</span><span>' + FT.fmt0(i.kcal) + '</span></li>').join('') + '</ul>' +
-      '<div class="act"><button type="button" data-edit="' + E(m.id) + '">แก้ไข</button><button type="button" data-del="' + E(m.id) + '">' + (delArm === m.id ? 'ยืนยันลบ' : 'ลบ') + '</button></div></div>';
+      '<div class="act"><button type="button" data-again="' + E(m.id) + '" title="คัดลอกรายการนี้ไปเป็นมื้อใหม่ของวันนี้">กินอีก</button><button type="button" data-edit="' + E(m.id) + '">แก้ไข</button><button type="button" data-del="' + E(m.id) + '">' + (delArm === m.id ? 'ยืนยันลบ' : 'ลบ') + '</button></div></div>';
   }).join('');
 }
 
@@ -568,9 +568,22 @@ $('save').addEventListener('click', () => {
 function toastLocal(m) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3000); }
 
 $('meals').addEventListener('click', e => {
-  const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+  const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]'), ag = e.target.closest('[data-again]');
   const meals = FT.load(FT.KEYS.meals, []);
-  if (ed) {
+  if (ag) {
+    // กินอีก: คัดลอกรายการและตัวเลขเดิมมาเป็นมื้อใหม่ของ "วันนี้" ไม่เรียก AI แก้ตัวเลขได้ก่อนบันทึก
+    const m = meals.find(x => x.id === ag.dataset.again); if (!m) return;
+    if (busy) return;
+    const from = (m.date === FT.toISO(new Date()) ? 'วันนี้' : FT.thDate(FT.fromISO(m.date))) + (m.time ? ' ' + m.time : '');
+    const mealName = (FT.MEALS.find(x => x.id === m.meal) || {}).label || '';
+    day = FT.toISO(new Date()); delArm = null; img = null;
+    draft = newDraft();
+    draft.meal = m.meal;
+    draft.items = m.items.map(i => Object.assign({}, i));
+    draft.desc = m.desc || '';
+    draft.view.push({ role: 'ai', text: 'คัดลอกจากมื้อ' + mealName + ' ' + from + ' แล้ว ถ้ากินมากหรือน้อยกว่าเดิม แก้ตัวเลขในตาราง หรือพิมพ์บอก AI ได้ก่อนบันทึก' });
+    render(); $('composer-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (ed) {
     const m = meals.find(x => x.id === ed.dataset.edit); if (!m) return;
     draft = { id: m.id, meal: m.meal, time: m.time || '', history: [], view: [], items: m.items.map(i => Object.assign({}, i)), desc: m.desc || '' };
     if (m.desc) draft.view.push({ role: 'me', text: m.desc });
