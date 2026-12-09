@@ -77,7 +77,7 @@
   async function signOut() {
     await auth.signOut();
     // ล้างข้อมูลของบัญชีออกจากเครื่องนี้ (ข้อมูลยังอยู่ครบบนคลาวด์)
-    FT.saveLocal(K.plan, null); FT.saveLocal(K.weights, null); FT.saveLocal(K.meals, null); FT.saveLocal(K.avatar, null); FT.saveLocal(K.advice, null); FT.saveLocal(K.prefs, null);
+    FT.saveLocal(K.plan, null); FT.saveLocal(K.weights, null); FT.saveLocal(K.wdays, null); FT.saveLocal(K.meals, null); FT.saveLocal(K.avatar, null); FT.saveLocal(K.advice, null); FT.saveLocal(K.prefs, null);
     localStorage.removeItem(SYNC_MARK);
     FT.emit();
     toast('ออกจากระบบแล้ว ข้อมูลยังอยู่บนคลาวด์ ล็อกอินอีกครั้งเพื่อดึงกลับมา');
@@ -90,6 +90,9 @@
     [K.weights]: { name: 'weights', id: e => e.week,
       toDoc: e => ({ w: e.w }), fromDoc: (id, d) => ({ week: id, w: d.w }),
       sort: (a, b) => a.week < b.week ? -1 : 1 },
+    [K.wdays]: { name: 'wdays', id: e => e.date,
+      toDoc: e => ({ w: e.w }), fromDoc: (id, d) => ({ date: id, w: d.w }),
+      sort: (a, b) => a.date < b.date ? -1 : 1 },
     [K.meals]: { name: 'meals', id: e => e.id,
       toDoc: e => { const d = Object.assign({}, e); delete d.id; return d; },
       fromDoc: (id, d) => Object.assign({ id }, d, { t: undefined }),

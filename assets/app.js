@@ -32,7 +32,7 @@ window.FT = (function () {
 
   // ---------- เก็บ/อ่านข้อมูลในเบราว์เซอร์ ----------
   // ใช้คำนำหน้า ft- กันชื่อชนกับเว็บอื่นใน sdnp2803.github.io
-  const KEYS = { plan: 'ft-plan', weights: 'ft-weights', timer: 'set-timer-cfg', meals: 'ft-meals', avatar: 'ft-avatar', advice: 'ft-advice', prefs: 'ft-prefs' };
+  const KEYS = { plan: 'ft-plan', weights: 'ft-weights', wdays: 'ft-wdays', timer: 'set-timer-cfg', meals: 'ft-meals', avatar: 'ft-avatar', advice: 'ft-advice', prefs: 'ft-prefs' };
   // หมายเหตุ: API key ของ Gemini เก็บแยก (ft-gemini-key) ไม่อยู่ใน KEYS จึงไม่ซิงก์และไม่อยู่ในไฟล์สำรอง
   function load(key, fallback) {
     try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
@@ -180,5 +180,25 @@ window.FT = (function () {
   const fmt0 = n => Math.round(n).toLocaleString('th-TH');
   const fmt1 = n => (Math.round(n * 10) / 10).toLocaleString('th-TH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-  return { nav, KEYS, load, save, saveLocal, onSave, emit, toISO, fromISO, weekStart, weeksBetween, thDate, ACTIVITY, KCAL_PER_KG, calc, goalOf, planWeightAt, bmi, esc, MEALS, mealByTime, sumItems, dayTotals, fmt0, fmt1 };
+  // ---------- น้ำหนัก: โหมดรายสัปดาห์ / รายวัน ----------
+  // ft-weights = ค่ารายสัปดาห์ [{week, w}] · ft-wdays = ค่ารายวัน [{date, w}] (เก็บแยกกัน สลับโหมดแล้วข้อมูลไม่หาย)
+  function weighMode() { const p = load(KEYS.prefs, {}) || {}; return p.weighMode === 'day' ? 'day' : 'week'; }
+  // รายการรายสัปดาห์ที่ใช้คำนวณทุกอย่าง (กราฟ, เทียบแผน, AI, หน้าหลัก)
+  //  โหมดรายวัน: ใช้ค่าเฉลี่ยของวันที่ชั่งในสัปดาห์นั้น (ถ้าสัปดาห์ไหนไม่มีรายวัน ใช้ค่ารายสัปดาห์แทน)
+  //  โหมดรายสัปดาห์: ใช้ค่ารายสัปดาห์ (ถ้าสัปดาห์ไหนไม่มี แต่มีรายวัน ใช้ค่าเฉลี่ยแทน)
+  function weeklyWeights(mode) {
+    mode = mode || weighMode();
+    const weekly = load(KEYS.weights, []) || [], days = load(KEYS.wdays, []) || [];
+    const groups = {}, out = {};
+    days.forEach(d => { const wk = toISO(weekStart(fromISO(d.date))); (groups[wk] = groups[wk] || []).push(d.w); });
+    weekly.forEach(e => { out[e.week] = { week: e.week, w: e.w, src: 'week' }; });
+    for (const wk in groups) {
+      if (mode === 'week' && out[wk]) continue;
+      const a = groups[wk];
+      out[wk] = { week: wk, w: Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100, n: a.length, src: 'day' };
+    }
+    return Object.values(out).sort((a, b) => a.week < b.week ? -1 : 1);
+  }
+
+  return { weighMode, weeklyWeights, nav, KEYS, load, save, saveLocal, onSave, emit, toISO, fromISO, weekStart, weeksBetween, thDate, ACTIVITY, KCAL_PER_KG, calc, goalOf, planWeightAt, bmi, esc, MEALS, mealByTime, sumItems, dayTotals, fmt0, fmt1 };
 })();

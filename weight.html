@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261205a">
+<link rel="stylesheet" href="assets/app.css?v=20261209a">
 <style>
 .fig{position:relative;height:300px;margin-top:16px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -38,6 +38,19 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 .dots i{background:light-dark(#1d7a4c,#5fd39a)}
 #advice .msg{margin-top:12px}
 #advice .sub{color:var(--mute)}
+/* โหมดรายวัน: แถว 7 วันของสัปดาห์ */
+.wkrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
+.wkrow button{min-height:52px;padding:4px 0;border-radius:10px;flex-direction:column;gap:0;font-size:12px;color:var(--mute);line-height:1.25}
+.wkrow button b{font-size:14px;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.wkrow button.no{border-style:dashed}
+.wkrow button.sel{border:2px solid var(--sel)}
+.wkrow button:disabled{opacity:.35}
+.wkavg{margin:10px 0 0;font-size:14px;color:var(--mute)}
+.wkavg b{font-size:22px;color:var(--ink);font-weight:600;margin:0 4px;font-variant-numeric:tabular-nums}
+#mode-n{min-height:0}
+.tipbox li[hidden]{display:none}
+tr.wkh td{background:var(--bg);font-size:13px;color:var(--mute);padding-top:12px}
+tr.wkh td b{color:var(--ink);font-weight:500}
 /* กล่อง "ควรชั่งวันไหนดี" */
 .tipbox{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:15px}
 .tipbox summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;list-style:none}
@@ -61,9 +74,9 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 <nav id="nav"></nav>
 <main class="page">
   <div class="head">
-    <h1>บันทึกน้ำหนักรายสัปดาห์</h1>
+    <h1>บันทึกน้ำหนัก</h1>
     <div id="advice" aria-live="polite"></div>
-    <p>ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันพุธหลังเข้าห้องน้ำ</p>
+    <p id="lead">ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันพุธหลังเข้าห้องน้ำ</p>
   </div>
 
   <div id="noplan" class="card empty" hidden>
@@ -74,19 +87,31 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
   <div id="main" hidden>
     <div class="grid2">
       <form class="card" id="f" novalidate>
-        <h2>บันทึกสัปดาห์นี้</h2>
+        <h2 id="ftitle">บันทึกสัปดาห์นี้</h2>
+        <div class="field"><span>วิธีชั่ง</span>
+          <div class="seg" id="modeseg" role="radiogroup" aria-label="วิธีชั่งน้ำหนัก">
+            <label><input type="radio" name="wm" value="week"><span>สัปดาห์ละครั้ง</span></label>
+            <label><input type="radio" name="wm" value="day"><span>รายวัน (ใช้ค่าเฉลี่ย)</span></label>
+          </div>
+          <small id="mode-n"></small>
+        </div>
         <div class="row2">
           <label class="field"><span>วันที่ชั่ง</span><span class="dpick"><span id="d-show"></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><input id="d" type="date" aria-label="วันที่ชั่ง"></span><small id="d-n"></small></label>
           <label class="field"><span>น้ำหนัก (kg)</span><input id="w" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="78.5"><small class="err-t" id="w-e"></small></label>
         </div>
         <button class="primary" id="add" type="submit" style="width:100%">บันทึก</button>
+        <div id="wkbox" hidden>
+          <div class="wkrow" id="wkrow"></div>
+          <p class="wkavg" id="wkavg"></p>
+        </div>
         <details class="tipbox" id="tips">
           <summary>ควรชั่งน้ำหนักวันไหนดี</summary>
           <ul>
-            <li><b>เลือกวันประจำ 1 วัน</b> แล้วชั่งวันนั้นทุกสัปดาห์ น้ำหนักแกว่งได้วันละ 0.5–1.5 kg จากน้ำ เกลือ และอาหารในท้อง ถ้าเปลี่ยนวันไปมา ตัวเลขจะเทียบกันไม่ได้</li>
+            <li data-m="week"><b>เลือกวันประจำ 1 วัน</b> แล้วชั่งวันนั้นทุกสัปดาห์ น้ำหนักแกว่งได้วันละ 0.5–1.5 kg จากน้ำ เกลือ และอาหารในท้อง ถ้าเปลี่ยนวันไปมา ตัวเลขจะเทียบกันไม่ได้</li>
             <li><b>ชั่งตอนเช้า</b> หลังเข้าห้องน้ำ ก่อนกินหรือดื่ม ใส่เสื้อผ้าแบบเดิม ใช้เครื่องชั่งเครื่องเดิม</li>
-            <li><b>แนะนำวันพุธ–ศุกร์</b> วันจันทร์มักได้ค่าสูงเกินจริงจากอาหารเค็มหรือคาร์บเยอะช่วงเสาร์อาทิตย์</li>
-            <li>ชั่งวันไหนก็ได้ในสัปดาห์ ระบบบันทึกเป็นสัปดาห์ของวันจันทร์นั้น (1 สัปดาห์ = 1 ค่า ชั่งซ้ำจะแทนค่าเดิม)</li>
+            <li data-m="week"><b>แนะนำวันพุธ–ศุกร์</b> วันจันทร์มักได้ค่าสูงเกินจริงจากอาหารเค็มหรือคาร์บเยอะช่วงเสาร์อาทิตย์</li>
+            <li data-m="day"><b>ชั่งได้ทุกวันหรือเท่าที่สะดวก</b> ระบบใช้ค่าเฉลี่ยของวันที่ชั่งในสัปดาห์ (จันทร์–อาทิตย์) มาคำนวณ ยิ่งชั่งหลายวัน ค่ายิ่งนิ่ง แนะนำอย่างน้อย 3–4 วันต่อสัปดาห์ ไม่ต้องตกใจถ้าแต่ละวันขึ้นลง 0.5–1 kg</li>
+            <li data-m="week">ชั่งวันไหนก็ได้ในสัปดาห์ ระบบบันทึกเป็นสัปดาห์ของวันจันทร์นั้น (1 สัปดาห์ = 1 ค่า ชั่งซ้ำจะแทนค่าเดิม)</li>
             <li>อย่าเพิ่งตกใจกับ 1–2 สัปดาห์แรก ดูแนวโน้ม 3–4 สัปดาห์ขึ้นไปจะแม่นกว่า</li>
           </ul>
         </details>
@@ -108,7 +133,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
     <section class="card" style="margin-top:20px">
       <h2>ประวัติ</h2>
       <div class="scroll"><table>
-        <thead><tr><th>สัปดาห์ (จันทร์)</th><th class="n">น้ำหนัก</th><th class="n">เทียบก่อน</th><th class="n">ตามแผน</th><th></th></tr></thead>
+        <thead id="thead"></thead>
         <tbody id="rows"></tbody>
       </table></div>
       <p class="empty" id="norows">ยังไม่มีบันทึก เริ่มจากสัปดาห์นี้ได้เลย</p>
@@ -117,24 +142,28 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261205a"></script>
+<script src="assets/app.js?v=20261209a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261205a"></script>
-<script src="assets/sync.js?v=20261205a"></script>
-<script src="assets/gemini.js?v=20261205a"></script>
+<script src="assets/firebase-config.js?v=20261209a"></script>
+<script src="assets/sync.js?v=20261209a"></script>
+<script src="assets/gemini.js?v=20261209a"></script>
 <script>
 {
 FT.nav('weight');
 const $ = id => document.getElementById(id);
 let plan = FT.load(FT.KEYS.plan, null);
-let list = FT.load(FT.KEYS.weights, []);
+let weekly = FT.load(FT.KEYS.weights, []) || [];   // ค่ารายสัปดาห์ที่กรอกเอง
+let days = FT.load(FT.KEYS.wdays, []) || [];       // ค่ารายวัน
+let mode = FT.weighMode();
+let list = FT.weeklyWeights(mode);                 // รายการรายสัปดาห์ที่ใช้คำนวณทุกอย่าง
 let delArm = null;
 let rule = null;   // ผลประเมินแบบสูตร (ส่งให้ AI ใช้ตัวเลขเดียวกัน)
 
-const sortList = () => list.sort((a, b) => a.week < b.week ? -1 : 1);
-const saveList = () => { sortList(); FT.save(FT.KEYS.weights, list); };
+function reload() { weekly = FT.load(FT.KEYS.weights, []) || []; days = FT.load(FT.KEYS.wdays, []) || []; mode = FT.weighMode(); list = FT.weeklyWeights(mode); }
+const saveWeekly = () => { weekly.sort((a, b) => a.week < b.week ? -1 : 1); FT.save(FT.KEYS.weights, weekly); list = FT.weeklyWeights(mode); };
+const saveDays = () => { days.sort((a, b) => a.date < b.date ? -1 : 1); FT.save(FT.KEYS.wdays, days); list = FT.weeklyWeights(mode); };
 const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + FT.fmt1(Math.abs(n));
 
 const TH_DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -152,9 +181,45 @@ function weekOfInput() {
 function updateHint() {
   const wk = weekOfInput();
   if (!wk) { $('d-n').textContent = ''; return; }
-  const ex = list.find(e => e.week === wk);
+  if (mode === 'day') {
+    const ex = days.find(e => e.date === $('d').value);
+    $('d-n').textContent = ex ? ($('d').value === FT.toISO(new Date()) ? 'วันนี้' : 'วันที่เลือก') + 'มีค่าเดิม ' + FT.fmt1(ex.w) + ' kg จะถูกแทน' : 'อยู่ในสัปดาห์ ' + FT.thDate(FT.fromISO(wk));
+    $('add').textContent = ex ? 'แทนค่าเดิม' : 'บันทึก';
+    renderWeekRow(wk);
+    return;
+  }
+  const ex = weekly.find(e => e.week === wk);
   $('d-n').textContent = 'บันทึกเป็นสัปดาห์ ' + FT.thDate(FT.fromISO(wk)) + (ex ? ' · มีค่าเดิม ' + FT.fmt1(ex.w) + ' kg จะถูกแทน' : '');
   $('add').textContent = ex ? 'แทนค่าเดิม' : 'บันทึก';
+}
+// โหมดรายวัน: แถว จ.–อา. ของสัปดาห์ที่เลือก + ค่าเฉลี่ย · แตะวันไหนเพื่อเลือกวันนั้น
+function renderWeekRow(wk) {
+  const start = FT.fromISO(wk), today = FT.toISO(new Date()), sel = $('d').value;
+  let html = '', vals = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start); d.setDate(d.getDate() + i);
+    const iso = FT.toISO(d), e = days.find(x => x.date === iso);
+    if (e) vals.push(e.w);
+    html += '<button type="button" data-day="' + iso + '" class="' + (e ? '' : 'no ') + (iso === sel ? 'sel' : '') + '"' + (iso > today ? ' disabled' : '') +
+      ' aria-label="' + TH_DOW[d.getDay()] + ' ' + d.getDate() + (e ? ' ' + FT.fmt1(e.w) + ' kg' : ' ยังไม่ได้ชั่ง') + '">' +
+      '<span>' + TH_DOW[d.getDay()].replace('.', '') + ' ' + d.getDate() + '</span><b>' + (e ? FT.fmt1(e.w) : '–') + '</b></button>';
+  }
+  $('wkrow').innerHTML = html;
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const prevWk = list.filter(e => e.week < wk).pop();
+  $('wkavg').innerHTML = avg == null ? 'สัปดาห์นี้ยังไม่ได้ชั่ง' :
+    'เฉลี่ยสัปดาห์นี้<b>' + FT.fmt1(avg) + '</b>kg · ชั่ง ' + vals.length + ' วัน' +
+    (prevWk ? ' · ' + signed(avg - prevWk.w) + ' จากสัปดาห์ก่อน' : '') + (vals.length < 3 ? '<br>ชั่งให้ได้อย่างน้อย 3 วัน ค่าเฉลี่ยจะนิ่งกว่านี้' : '');
+}
+// สลับโหมด: เก็บใน prefs (ซิงก์ข้ามเครื่อง) · ข้อมูลทั้ง 2 แบบยังอยู่ครบ
+function applyMode() {
+  const day = mode === 'day';
+  document.querySelectorAll('#modeseg input').forEach(r => { r.checked = r.value === mode; });
+  $('ftitle').textContent = day ? 'บันทึกวันนี้' : 'บันทึกสัปดาห์นี้';
+  $('lead').textContent = day ? 'ชั่งได้ทุกวัน ตอนเช้าหลังเข้าห้องน้ำ ระบบใช้ค่าเฉลี่ยของสัปดาห์เทียบกับแผน' : 'ชั่งสัปดาห์ละครั้ง วันและเวลาเดิม เช่น เช้าวันพุธหลังเข้าห้องน้ำ';
+  $('mode-n').textContent = day ? 'กราฟ การเทียบแผน และคำแนะนำ ใช้ค่าเฉลี่ยของแต่ละสัปดาห์' : 'กราฟ การเทียบแผน และคำแนะนำ ใช้ค่าที่บันทึกสัปดาห์ละ 1 ค่า';
+  $('wkbox').hidden = !day;
+  document.querySelectorAll('#tips li[data-m]').forEach(li => { li.hidden = li.dataset.m !== mode; });
 }
 
 function renderPlan() {
@@ -302,10 +367,11 @@ function aiSummary(s) {
   const fs = foodStats(plan.startDate);
   const lines = [
     'แผนที่ผู้ใช้เลือก: ' + goal + ' จาก ' + FT.fmt1(plan.startWeight) + ' → ' + FT.fmt1(i.tw) + ' kg' + (r.goal === 'keep' ? '' : ' · สัปดาห์ละ ' + rate.toFixed(2) + ' kg'),
+    'วิธีชั่ง: ' + (mode === 'day' ? 'รายวัน (น้ำหนักแต่ละสัปดาห์ = ค่าเฉลี่ยของวันที่ชั่ง)' : 'สัปดาห์ละครั้ง'),
     'เริ่มแผนสัปดาห์ ' + FT.thDate(FT.fromISO(plan.startDate)) + ' · ผ่านมา ' + weeks + ' สัปดาห์',
     'เป้าแคลปัจจุบัน ' + Math.round(r.target) + ' kcal/วัน · ขั้นต่ำที่ปลอดภัย ' + Math.round(r.floor) + ' kcal · TDEE จากสูตร ' + Math.round(r.tdee) + ' kcal',
     'น้ำหนักรายสัปดาห์ (สัปดาห์: จริง / ตามแผน):',
-    ...list.map(e => '- ' + FT.thDate(FT.fromISO(e.week)) + ': ' + FT.fmt1(e.w) + ' / ' + FT.fmt1(FT.planWeightAt(plan, FT.weeksBetween(plan.startDate, e.week))) + ' kg'),
+    ...list.map(e => '- ' + FT.thDate(FT.fromISO(e.week)) + ': ' + FT.fmt1(e.w) + (e.src === 'day' ? ' (เฉลี่ย ' + e.n + ' วัน)' : '') + ' / ' + FT.fmt1(FT.planWeightAt(plan, FT.weeksBetween(plan.startDate, e.week))) + ' kg'),
     'เปลี่ยนจากเริ่ม: ' + signed(s.changed) + ' kg' + (s.avg != null ? ' · เฉลี่ย ' + signed(s.avg) + ' kg/สัปดาห์' : '') + (s.recentRate != null ? ' · ' + s.recentSpan + ' สัปดาห์ล่าสุด ' + signed(s.recentRate) + ' kg/สัปดาห์' : ''),
     rule ? 'ผลประเมินของระบบ: ' + rule.msg.replace(/<[^>]+>/g, '') : 'ผลประเมินของระบบ: ข้อมูลยังไม่พอ (ต้องมีอย่างน้อย 3 ครั้งในช่วง 3–4 สัปดาห์)',
     rule && rule.apply ? 'เป้าแคลที่ระบบแนะนำ: ' + Math.round(rule.apply) + ' kcal/วัน' : 'เป้าแคลที่ระบบแนะนำ: ไม่มี (ไม่ต้องเสนอตัวเลขใหม่)',
@@ -346,12 +412,31 @@ function renderAI(s) {
 function renderRows() {
   const rows = list.slice().reverse();
   $('norows').hidden = rows.length > 0;
+  const goodCls = d => d == null ? '' : (plan.res.goal === 'gain' ? d > 0 : d < 0) ? 'down' : d === 0 ? '' : 'up';
+  const delBtn = key => '<button type="button" data-del="' + key + '">' + (delArm === key ? 'ยืนยันลบ' : 'ลบ') + '</button>';
+  if (mode === 'day') {
+    // รายวัน: จัดกลุ่มตามสัปดาห์ หัวกลุ่มบอกค่าเฉลี่ยที่ใช้คำนวณ
+    $('thead').innerHTML = '<tr><th>วันที่</th><th class="n">น้ำหนัก</th><th></th></tr>';
+    $('rows').innerHTML = rows.map((e, idx) => {
+      const prev = rows[idx + 1], d = prev ? e.w - prev.w : null;
+      const pw = FT.planWeightAt(plan, FT.weeksBetween(plan.startDate, e.week));
+      const head = '<tr class="wkh"><td colspan="3">สัปดาห์ ' + FT.thDate(FT.fromISO(e.week)) + ' · ' + (e.src === 'day' ? 'เฉลี่ย <b>' + FT.fmt1(e.w) + '</b> kg (' + e.n + ' วัน)' : 'ค่ารายสัปดาห์ <b>' + FT.fmt1(e.w) + '</b> kg') +
+        ' · <span class="' + goodCls(d) + '">' + (d == null ? '' : signed(d) + ' · ') + '</span>แผน ' + FT.fmt1(pw) + (e.src === 'week' ? ' ' + delBtn('w:' + e.week) : '') + '</td></tr>';
+      const end = new Date(FT.fromISO(e.week)); end.setDate(end.getDate() + 6);
+      const ds = days.filter(x => x.date >= e.week && x.date <= FT.toISO(end)).slice().reverse();
+      return head + ds.map(x => { const dd = FT.fromISO(x.date);
+        return '<tr><td style="white-space:nowrap">' + TH_DOW[dd.getDay()] + ' ' + FT.thDate(dd) + '</td><td class="n">' + FT.fmt1(x.w) + '</td><td class="n">' + delBtn('d:' + x.date) + '</td></tr>'; }).join('');
+    }).join('');
+    return;
+  }
+  $('thead').innerHTML = '<tr><th>สัปดาห์ (จันทร์)</th><th class="n">น้ำหนัก</th><th class="n">เทียบก่อน</th><th class="n">ตามแผน</th><th></th></tr>';
   $('rows').innerHTML = rows.map((e, idx) => {
     const prev = rows[idx + 1];
     const d = prev ? e.w - prev.w : null;
     const pw = FT.planWeightAt(plan, FT.weeksBetween(plan.startDate, e.week));
-    const good = d == null ? '' : (plan.res.goal === 'gain' ? d > 0 : d < 0) ? 'down' : d === 0 ? '' : 'up';
-    return '<tr><td style="white-space:nowrap">' + FT.thDate(FT.fromISO(e.week)) + '</td><td class="n">' + FT.fmt1(e.w) + '</td><td class="n ' + good + '">' + (d == null ? '–' : signed(d)) + '</td><td class="n">' + FT.fmt1(pw) + '</td><td class="n"><button type="button" data-del="' + e.week + '">' + (delArm === e.week ? 'ยืนยันลบ' : 'ลบ') + '</button></td></tr>';
+    return '<tr><td style="white-space:nowrap">' + FT.thDate(FT.fromISO(e.week)) + '</td><td class="n">' + FT.fmt1(e.w) +
+      (e.src === 'day' ? '<div class="note">เฉลี่ย ' + e.n + ' วัน</div>' : '') + '</td><td class="n ' + goodCls(d) + '">' + (d == null ? '–' : signed(d)) + '</td><td class="n">' + FT.fmt1(pw) +
+      '</td><td class="n">' + (e.src === 'week' ? delBtn('w:' + e.week) : '<span class="note">ลบในโหมดรายวัน</span>') + '</td></tr>';
   }).join('');
 }
 
@@ -374,8 +459,10 @@ else {
     if (!(w >= 30 && w <= 300)) { $('w-e').textContent = 'ใส่น้ำหนัก 30–300 kg'; return; }
     if (!wk) { $('d-n').textContent = 'เลือกวันที่ก่อน'; return; }
     if (FT.fromISO($('d').value) > new Date()) { $('d-n').textContent = 'วันที่อยู่ในอนาคต'; return; }
-    list = list.filter(x => x.week !== wk); list.push({ week: wk, w: Math.round(w * 10) / 10 });
-    saveList(); $('w').value = ''; render();
+    const val = Math.round(w * 10) / 10;
+    if (mode === 'day') { const dt = $('d').value; days = days.filter(x => x.date !== dt); days.push({ date: dt, w: val }); saveDays(); }
+    else { weekly = weekly.filter(x => x.week !== wk); weekly.push({ week: wk, w: val }); saveWeekly(); }
+    $('w').value = ''; render();
     if (Gemini.key) { clearTimeout(aiTimer); aiTimer = setTimeout(askAI, 1000); }
   });
   $('w').addEventListener('input', () => { $('w-e').textContent = ''; });
@@ -384,10 +471,25 @@ else {
   // Chrome บนคอม: คลิกตรงไหนก็เปิดปฏิทิน (ไม่ใช่แค่ไอคอน)
   $('d').addEventListener('click', e => { try { e.target.showPicker(); } catch (x) {} });
   showDate();
+  $('modeseg').addEventListener('change', e => {
+    mode = e.target.value;
+    const p = FT.load(FT.KEYS.prefs, {}) || {}; p.weighMode = mode; FT.save(FT.KEYS.prefs, p);
+    list = FT.weeklyWeights(mode); delArm = null;
+    if (mode === 'day') $('d').value = FT.toISO(new Date());
+    applyMode(); render();
+  });
+  $('wkrow').addEventListener('click', e => {
+    const b = e.target.closest('[data-day]'); if (!b || b.disabled) return;
+    $('d').value = b.dataset.day; updateHint(); $('w').focus();
+  });
+  applyMode();
   $('rows').addEventListener('click', e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     if (delArm !== b.dataset.del) { delArm = b.dataset.del; renderRows(); return; }
-    list = list.filter(x => x.week !== delArm); delArm = null; saveList(); render();
+    const [kind, id] = delArm.split(':'); delArm = null;
+    if (kind === 'd') { days = days.filter(x => x.date !== id); saveDays(); }
+    else { weekly = weekly.filter(x => x.week !== id); saveWeekly(); }
+    render();
   });
   $('recalc').addEventListener('click', () => {
     if (!list.length) { $('recalc-msg').textContent = 'ยังไม่มีน้ำหนักที่บันทึกไว้'; return; }
@@ -408,8 +510,8 @@ else {
 window.addEventListener('ft-data', () => {
   const p = FT.load(FT.KEYS.plan, null);
   if (!!p !== !!plan) { location.reload(); return; }
-  plan = p; list = FT.load(FT.KEYS.weights, []);
-  if (plan) render();
+  plan = p; reload();
+  if (plan) { applyMode(); render(); }
 });
 }
 </script>

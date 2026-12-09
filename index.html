@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261205a">
+<link rel="stylesheet" href="assets/app.css?v=20261209a">
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
 @media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero .me{grid-row:span 2}}
@@ -92,13 +92,13 @@
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261205a"></script>
+<script src="assets/app.js?v=20261209a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261205a"></script>
-<script src="assets/sync.js?v=20261205a"></script>
-<script src="assets/avatar.js?v=20261205a"></script>
+<script src="assets/firebase-config.js?v=20261209a"></script>
+<script src="assets/sync.js?v=20261209a"></script>
+<script src="assets/avatar.js?v=20261209a"></script>
 <script>
 {
 FT.nav('home');
@@ -142,7 +142,7 @@ document.querySelector('.cust').addEventListener('click', e => {
 
 function render() {
   const plan = FT.load(FT.KEYS.plan, null);
-  const list = FT.load(FT.KEYS.weights, []);
+  const list = FT.weeklyWeights(), daily = FT.weighMode() === 'day';
   const last = list[list.length - 1];
   renderAvatar(plan, last ? last.w : null);
 
@@ -166,9 +166,16 @@ function render() {
 
   // น้ำหนัก
   $('stats').innerHTML =
-    card('น้ำหนักล่าสุด', last ? FT.fmt1(last.w) + ' <span class="u">kg</span>' : '–') +
+    card(daily ? 'น้ำหนัก (เฉลี่ยสัปดาห์)' : 'น้ำหนักล่าสุด', last ? FT.fmt1(last.w) + ' <span class="u">kg</span>' : '–') +
     card('เป้าหมาย', FT.fmt1(plan.inp.tw) + ' <span class="u">kg</span>');
   const thisWeek = FT.toISO(FT.weekStart(new Date()));
+  if (daily) {
+    const today = FT.toISO(new Date()), td = (FT.load(FT.KEYS.wdays, []) || []).find(x => x.date === today);
+    $('remind').innerHTML = td
+      ? '<p class="msg good">ชั่งวันนี้แล้ว ' + FT.fmt1(td.w) + ' kg</p>'
+      : '<p class="msg">ยังไม่ได้ชั่งวันนี้ · <a href="weight.html">บันทึกเลย</a></p>';
+    return;
+  }
   $('remind').innerHTML = last && last.week === thisWeek
     ? '<p class="msg good">บันทึกน้ำหนักสัปดาห์นี้แล้ว</p>'
     : '<p class="msg">ยังไม่ได้บันทึกน้ำหนักสัปดาห์นี้ · <a href="weight.html">บันทึกเลย</a></p>';
@@ -196,7 +203,7 @@ $('up').addEventListener('change', async e => {
     if (data.app !== 'my-fit') throw new Error();
     pending = data;
     const n = Array.isArray(data.weights) ? data.weights.length : 0;
-    $('bk-msg').textContent = 'ไฟล์จากวันที่ ' + FT.thDate(new Date(data.exportedAt)) + ' · มีน้ำหนัก ' + n + ' สัปดาห์ · อาหาร ' + (Array.isArray(data.meals) ? data.meals.length : 0) + ' มื้อ · ข้อมูลในเครื่องนี้จะถูกแทนทั้งหมด';
+    $('bk-msg').textContent = 'ไฟล์จากวันที่ ' + FT.thDate(new Date(data.exportedAt)) + ' · มีน้ำหนัก ' + n + ' สัปดาห์' + (Array.isArray(data.wdays) && data.wdays.length ? ' + รายวัน ' + data.wdays.length + ' วัน' : '') + ' · อาหาร ' + (Array.isArray(data.meals) ? data.meals.length : 0) + ' มื้อ · ข้อมูลในเครื่องนี้จะถูกแทนทั้งหมด';
     $('confirm').hidden = false;
   } catch (err) {
     pending = null; $('confirm').hidden = true;
