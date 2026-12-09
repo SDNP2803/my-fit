@@ -40,6 +40,22 @@
 .tool .d{color:var(--mute);font-size:15px}
 .tool .bar{height:6px;width:48px;border-radius:3px;margin-bottom:12px}
 .bk{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* การ์ดวิธีติดตั้งเป็นแอป */
+.install{padding:0;margin:16px 0 0}
+.install summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:44px}
+.install summary::-webkit-details-marker{display:none}
+.install summary .ic{font-size:24px}
+.install summary b{display:block;font-weight:600}
+.install summary small{display:block;color:var(--mute);font-size:13px}
+.install summary .chev{margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap}
+.install[open] summary .chev{visibility:hidden}
+.install .seg{margin:0 16px}
+.isteps{display:grid;grid-auto-flow:column;grid-auto-columns:176px;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:14px 16px 6px;margin:0;list-style:none;counter-reset:s}
+.isteps.wide{grid-auto-columns:268px}
+.isteps li{scroll-snap-align:start;font-size:14px;line-height:1.45}
+.isteps img{display:block;width:100%;height:auto;border-radius:14px;margin-bottom:8px}
+.inote{margin:6px 16px 0;font-size:13px;color:var(--mute)}
+.ihide{margin:10px 16px 16px;min-height:36px;font-size:13px;padding:0 12px}
 </style>
 </head>
 <body>
@@ -71,9 +87,22 @@
     </div>
   </section>
 
+  <details class="card install" id="install" hidden>
+    <summary><span class="ic" aria-hidden="true">📲</span><span><b>ติดตั้ง My Fit เป็นแอปบนหน้าจอ</b><small>มีไอคอน เปิดเต็มจอเหมือนแอป · ใช้เวลา 1 นาที</small></span><span class="chev" aria-hidden="true">ดูวิธี</span></summary>
+    <div class="seg" id="inst-seg" role="radiogroup" aria-label="เลือกเครื่อง">
+      <label><input type="radio" name="dev" value="ios"><span>iPhone</span></label>
+      <label><input type="radio" name="dev" value="android"><span>Android</span></label>
+      <label><input type="radio" name="dev" value="pc"><span>คอม</span></label>
+    </div>
+    <p class="inote" style="margin-top:10px">ปัดภาพไปทางซ้ายเพื่อดูขั้นถัดไป</p>
+    <ol class="isteps" id="inst-steps"></ol>
+    <p class="inote">เปิดจากไอคอนครั้งแรก ต้อง<b>ล็อกอินและใส่ API key อีกครั้ง</b> เพราะแอปบนหน้าจอเก็บข้อมูลแยกจากเบราว์เซอร์ ข้อมูลบนคลาวด์จะซิงก์กลับมาครบ · ตอนนี้ไอคอนอาจเป็นภาพย่อของหน้าเว็บ</p>
+    <button type="button" id="inst-hide" class="ihide">ติดตั้งแล้ว / ไม่ต้องแสดงอีก</button>
+  </details>
+
   <div class="tools">
     <a class="tool" href="food.html"><div class="bar" style="background:#5fd39a"></div><div class="t">บันทึกอาหาร</div><div class="d">ส่งรูปหรือพิมพ์ ให้ AI ช่วยประเมินแคล</div></a>
-    <a class="tool" href="weight.html"><div class="bar" style="background:#ff8a6b"></div><div class="t">บันทึกน้ำหนัก</div><div class="d">จดรายสัปดาห์ ดูกราฟเทียบแผน</div></a>
+    <a class="tool" href="weight.html"><div class="bar" style="background:#ff8a6b"></div><div class="t">บันทึกน้ำหนัก</div><div class="d">ชั่งรายวันหรือรายสัปดาห์ ดูกราฟเทียบแผน</div></a>
     <a class="tool" href="calories.html"><div class="bar" style="background:#f5b82e"></div><div class="t">ตั้งเป้าหมาย</div><div class="d">ลด เพิ่ม หรือคงน้ำหนัก ได้แคลต่อวันและสารอาหาร</div></a>
     <a class="tool" href="timer.html"><div class="bar" style="background:#1e66d0"></div><div class="t">จับเวลา</div><div class="d">นับท่า เซ็ต เวลาพัก และเสียงเตือน</div></a>
   </div>
@@ -217,6 +246,36 @@ $('confirm').addEventListener('click', () => {
   $('bk-msg').textContent = 'นำเข้าแล้ว';
   render();
 });
+
+// ----- วิธีติดตั้งเป็นแอป: เลือกเครื่องให้อัตโนมัติ · ซ่อนเมื่อเปิดจากแอปแล้ว หรือกดไม่ต้องแสดง -----
+{
+  const STEPS = {
+    ios: [['ios-1', '① แตะ ⋯ ข้างช่องที่อยู่เว็บ (ถ้าเห็นปุ่มแชร์ ⬆ แตะได้เลย)'], ['ios-2', '② แตะ แชร์'], ['ios-3', '③ เลื่อนลง แตะ เพิ่มไปยังหน้าจอโฮม'],
+          ['ios-4', '④ ตั้งชื่อ My Fit และเปิดสวิตช์ เปิดเป็นเว็บแอป ⑤ แตะ เพิ่ม'], ['ios-5', 'เสร็จ! แตะไอคอน My Fit แล้วล็อกอินอีกครั้ง']],
+    android: [['android-1', '① ใน Chrome แตะ ⋮ มุมขวาบน'], ['android-2', '② แตะ เพิ่มลงในหน้าจอหลัก (บางเครื่องเขียนว่า ติดตั้งแอป)'],
+              ['android-3', '③ ตั้งชื่อ My Fit ④ แตะ เพิ่ม'], ['android-4', 'เสร็จ! แตะไอคอน My Fit แล้วล็อกอินอีกครั้ง']],
+    pc: [['pc-1', '① Chrome: คลิก ⋮ ② ส่ง บันทึก และแชร์ ③ สร้างทางลัด…'], ['pc-2', '④ ตั้งชื่อ My Fit ⑤ ติ๊ก เปิดเป็นหน้าต่าง ⑥ คลิก สร้าง'],
+         ['pc-3', 'เสร็จ! เปิดจากไอคอนบนเดสก์ท็อป · Edge ใช้เมนู … → แอป → ติดตั้งไซต์นี้เป็นแอป']]
+  };
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let hide = false; try { hide = localStorage.getItem('ft-install-hide') === '1'; } catch (e) {}
+  const box = $('install');
+  if (!standalone && !hide) {
+    box.hidden = false;
+    const ua = navigator.userAgent;
+    const dev = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'pc';
+    const show = d => {
+      document.querySelectorAll('#inst-seg input').forEach(r => { r.checked = r.value === d; });
+      $('inst-steps').classList.toggle('wide', d === 'pc');
+      $('inst-steps').innerHTML = STEPS[d].map(([img, txt]) =>
+        '<li><img src="assets/install/' + img + '.svg?v=20261209b" alt="' + FT.esc(txt) + '" loading="lazy">' + FT.esc(txt) + '</li>').join('');
+      $('inst-steps').scrollLeft = 0;
+    };
+    $('inst-seg').addEventListener('change', e => show(e.target.value));
+    $('inst-hide').addEventListener('click', () => { try { localStorage.setItem('ft-install-hide', '1'); } catch (e) {} box.hidden = true; });
+    show(dev);
+  }
+}
 
 render();
 window.addEventListener('ft-data', render); // ข้อมูลเปลี่ยนจากอีกเครื่อง → วาดใหม่
