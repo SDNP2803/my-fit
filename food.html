@@ -111,6 +111,25 @@
 .mp.snack em{background:rgba(201,167,255,.18);color:light-dark(#5b3a9e,#d7c2ff)}
 .meal .kc{font-weight:600;font-size:17px;white-space:nowrap}
 .meal .kc small{font-weight:400;font-size:13px;color:var(--mute)}
+.meal .kc{display:inline-flex;align-items:center;gap:8px}
+.meal .ib{width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;font:700 14px/1 Kanit,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;color:var(--mute);border:1.5px solid var(--line);background:transparent;position:relative}
+.meal .ib::before{content:'';position:absolute;inset:-9px}
+.meal .ib.hi{color:#fff;background:#e8820c;border-color:#e8820c}
+.meal .ib[aria-expanded="true"]{border-color:var(--ink);color:var(--ink)}
+.meal .ib.hi[aria-expanded="true"]{color:#fff;border-color:#b86200}
+.minfo{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--mute)}
+.minfo span{white-space:nowrap}
+.minfo span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
+.minfo b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.minfo small{flex-basis:100%;font-size:12px}
+#naavg{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:#b9c0c8}
+#naavg:empty{display:none}
+#naavg .nah{font-weight:600;color:#fff;margin-bottom:4px}
+#naavg .nar{display:flex;justify-content:space-between}
+#naavg b{color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
+#naavg b.hi{color:#ffb070}
+#naavg .nat{margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 12px}
+#naavg .nat span{white-space:nowrap}
 .meal ul{list-style:none;margin:8px 0;padding:0;font-size:14px;color:light-dark(#3d434a,#c9cfd6)}
 .meal li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
 .meal li span:last-child{white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -162,6 +181,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
       <div id="advice"></div>
     </div>
     <div class="mac" id="mac"></div>
+    <div id="naavg"></div>
   </section>
 
   <div class="grid2">
@@ -379,11 +399,42 @@ function renderSummary() {
   }
   const M = [['โปรตีน', t.p, plan && plan.res.protein, 'g', '#ff8a6b'], ['ไขมัน', t.f, plan && plan.res.fat, 'g', '#f5b82e'], ['คาร์บ', t.c, plan && plan.res.carb, 'g', '#7fb2ff'], ['โซเดียม', t.na, 2000, 'mg', '#c9a7ff']];
   $('mac').innerHTML = M.map(m => '<span class="l" style="--c:' + m[4] + '">' + m[0] + '</span><span class="b"><i style="width:' + (m[2] ? Math.min(100, m[1] / m[2] * 100) : 0) + '%;background:' + m[4] + '"></i></span><span class="g">' + FT.fmt0(m[1]) + (m[2] ? ' / ' + FT.fmt0(m[2]) : '') + ' ' + m[3] + '</span>').join('') +
-    '<span></span><span class="sub" style="font-size:12px;grid-column:2/4">โซเดียม: ค่าอ้างอิงไม่เกิน ~2,000 mg/วัน</span>';
+    '<span></span><span class="sub" style="font-size:12px;grid-column:2/4">โซเดียม: ค่าอ้างอิงไม่เกิน ~2,000 mg/วัน (ประมาณมื้อละ ' + FT.fmt0(NA_MEAL) + ')</span>';
+  const na = sodiumAvg();
+  $('naavg').innerHTML = na.n ? '<div class="nah">โซเดียมเฉลี่ยต่อมื้อ (mg)</div>' +
+    '<div class="nar"><span>' + (isToday ? 'วันนี้' : 'วันนั้น') + ' (' + na.n + ' มื้อ)</span><b class="' + (na.today > NA_MEAL ? 'hi' : '') + '">' + FT.fmt0(na.today) + '</b></div>' +
+    (na.types.length ? '<div class="nat">7 วันล่าสุด: ' + na.types.map(t => '<span>' + E(t.label) + ' <b class="' + (t.avg > NA_MEAL ? 'hi' : '') + '">' + FT.fmt0(t.avg) + '</b></span>').join('') + '</div>' : '') : '';
   renderAdvice();
 }
 
 // ---------- รายการมื้อของวัน ----------
+// ปุ่ม i ข้าง kcal: กดแล้วแสดงสารอาหารของมื้อ · ถ้าโซเดียมของมื้อสูง (เกิน 1 ใน 3 ของ 2,000 mg/วัน) ปุ่มเปลี่ยนเป็น ! สีส้ม
+const NA_DAY = 2000, NA_MEAL = Math.round(NA_DAY / 3);
+const openInfo = new Set();
+function infoBtn(id, s) {
+  const hi = s.na > NA_MEAL, open = openInfo.has(id);
+  return '<button type="button" class="ib' + (hi ? ' hi' : '') + '" data-info="' + E(id) + '" aria-expanded="' + open + '" aria-label="ดูสารอาหารของมื้อนี้' + (hi ? ' (โซเดียมสูง)' : '') + '">' + (hi ? '!' : 'i') + '</button>';
+}
+function infoBox(id, s) {
+  if (!openInfo.has(id)) return '';
+  const pct = Math.round(s.na / NA_DAY * 100);
+  return '<div class="minfo"><span style="--c:#ff8a6b">โปรตีน <b>' + FT.fmt0(s.p) + '</b> g</span><span style="--c:#f5b82e">ไขมัน <b>' + FT.fmt0(s.f) + '</b> g</span>' +
+    '<span style="--c:#7fb2ff">คาร์บ <b>' + FT.fmt0(s.c) + '</b> g</span><span style="--c:#c9a0ff">โซเดียม <b>' + FT.fmt0(s.na) + '</b> mg</span>' +
+    '<small>โซเดียมมื้อนี้ = ' + pct + '% ของ 2,000 mg/วัน' + (s.na > NA_MEAL ? ' · เกินค่าเฉลี่ยที่ควรต่อมื้อ (~' + FT.fmt0(NA_MEAL) + ' mg)' : '') + '</small></div>';
+}
+// โซเดียมเฉลี่ยต่อมื้อ: ของวันที่เลือก + แยกตามประเภทมื้อ 7 วันล่าสุด (นับถึงวันที่เลือก)
+function sodiumAvg() {
+  const all = FT.load(FT.KEYS.meals, []) || [];
+  const start = FT.fromISO(day); start.setDate(start.getDate() - 6);
+  const from = FT.toISO(start);
+  const todays = all.filter(m => m.date === day);
+  const byType = {};
+  all.filter(m => m.date >= from && m.date <= day).forEach(m => { (byType[m.meal] = byType[m.meal] || []).push(FT.sumItems(m.items || []).na); });
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const today = todays.length ? avg(todays.map(m => FT.sumItems(m.items || []).na)) : null;
+  const types = FT.MEALS.filter(t => byType[t.id]).map(t => ({ label: t.label, avg: avg(byType[t.id]), n: byType[t.id].length }));
+  return { today, n: todays.length, types };
+}
 function renderMeals() {
   const meals = FT.load(FT.KEYS.meals, []).filter(m => m.date === day);
   $('nomeals').hidden = meals.length > 0;
@@ -392,7 +443,7 @@ function renderMeals() {
   $('meals').innerHTML = meals.map(m => {
     const s = FT.sumItems(m.items || []);
     const label = (FT.MEALS.find(x => x.id === m.meal) || {}).label || '';
-    return '<div class="meal"><div class="hd"><span class="mp ' + E(m.meal) + '"><em>' + E(label) + '</em>' + (m.time ? '<span class="tm">' + E(m.time) + '</span>' : '') + '</span><span class="kc">' + FT.fmt0(s.kcal) + ' <small>kcal</small></span></div>' +
+    return '<div class="meal"><div class="hd"><span class="mp ' + E(m.meal) + '"><em>' + E(label) + '</em>' + (m.time ? '<span class="tm">' + E(m.time) + '</span>' : '') + '</span><span class="kc">' + FT.fmt0(s.kcal) + ' <small>kcal</small>' + infoBtn(m.id, s) + '</span></div>' + infoBox(m.id, s) +
       '<ul>' + (m.items || []).map(i => '<li><span>' + E(i.name) + '</span><span>' + FT.fmt0(i.kcal) + '</span></li>').join('') + '</ul>' +
       '<div class="act"><button type="button" data-again="' + E(m.id) + '" title="คัดลอกรายการนี้ไปเป็นมื้อใหม่ของวันนี้">กินอีก</button><button type="button" data-edit="' + E(m.id) + '">แก้ไข</button><button type="button" data-del="' + E(m.id) + '">' + (delArm === m.id ? 'ยืนยันลบ' : 'ลบ') + '</button></div></div>';
   }).join('');
@@ -587,6 +638,8 @@ $('save').addEventListener('click', () => {
 function toastLocal(m) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3000); }
 
 $('meals').addEventListener('click', e => {
+  const ib = e.target.closest('[data-info]');
+  if (ib) { const id = ib.dataset.info; openInfo.has(id) ? openInfo.delete(id) : openInfo.add(id); renderMeals(); const nb = document.querySelector('[data-info="' + CSS.escape(id) + '"]'); if (nb) nb.focus(); return; }
   const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]'), ag = e.target.closest('[data-again]');
   const meals = FT.load(FT.KEYS.meals, []);
   if (ag) {
