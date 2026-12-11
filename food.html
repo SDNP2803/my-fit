@@ -122,10 +122,10 @@
 .minfo span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
 .minfo b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 .minfo small{flex-basis:100%;font-size:12px}
-#naavg{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:#b9c0c8}
+#naavg{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:#b9c0c8}
 #naavg:empty{display:none}
 #naavg .nah{font-weight:600;color:#fff;margin-bottom:4px}
-#naavg .nar{display:flex;justify-content:space-between}
+#naavg .nar{display:flex;gap:8px}
 #naavg b{color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
 #naavg b.hi{color:#ffb070}
 #naavg .nat{margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 12px}
@@ -180,8 +180,10 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;p
       <div class="sub" id="left"></div>
       <div id="advice"></div>
     </div>
-    <div class="mac" id="mac"></div>
-    <div id="naavg"></div>
+    <div>
+      <div class="mac" id="mac"></div>
+      <div id="naavg"></div>
+    </div>
   </section>
 
   <div class="grid2">
@@ -402,7 +404,7 @@ function renderSummary() {
     '<span></span><span class="sub" style="font-size:12px;grid-column:2/4">โซเดียม: ค่าอ้างอิงไม่เกิน ~2,000 mg/วัน (ประมาณมื้อละ ' + FT.fmt0(NA_MEAL) + ')</span>';
   const na = sodiumAvg();
   $('naavg').innerHTML = na.n ? '<div class="nah">โซเดียมเฉลี่ยต่อมื้อ (mg)</div>' +
-    '<div class="nar"><span>' + (isToday ? 'วันนี้' : 'วันนั้น') + ' (' + na.n + ' มื้อ)</span><b class="' + (na.today > NA_MEAL ? 'hi' : '') + '">' + FT.fmt0(na.today) + '</b></div>' +
+    '<div class="nar"><span>' + (isToday ? 'วันนี้' : 'วันนั้น') + ' (' + na.n + ' มื้อ):</span><b class="' + (na.today > NA_MEAL ? 'hi' : '') + '">' + FT.fmt0(na.today) + '</b></div>' +
     (na.types.length ? '<div class="nat">7 วันล่าสุด: ' + na.types.map(t => '<span>' + E(t.label) + ' <b class="' + (t.avg > NA_MEAL ? 'hi' : '') + '">' + FT.fmt0(t.avg) + '</b></span>').join('') + '</div>' : '') : '';
   renderAdvice();
 }
