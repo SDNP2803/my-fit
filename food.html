@@ -589,7 +589,23 @@ $('rows').addEventListener('input', e => {
   renderTotal();
 });
 $('rows').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { draft.items.splice(+b.dataset.rm, 1); renderTable(); } });
-$('mealseg').addEventListener('change', e => { draft.meal = e.target.value; });
+$('mealseg').addEventListener('change', e => { draft.meal = e.target.value; draft.mealSet = true; });
+// เปิดหน้าค้างไว้ข้ามคืน/ข้ามมื้อ: ถ้ายังไม่ได้เริ่มกรอกอะไร ให้มื้อตามเวลาปัจจุบัน และถ้าข้ามวัน ให้กลับมาที่วันนี้
+let lastToday = FT.toISO(new Date());
+function refreshByClock() {
+  const now = FT.toISO(new Date());
+  const rolled = now !== lastToday;
+  if (rolled && day === lastToday) day = now;   // ดู "วันนี้" อยู่ → ตามไปวันใหม่ (ถ้าดูวันอื่นอยู่ ไม่ยุ่ง)
+  lastToday = now;
+  const pristine = !busy && !draft.id && !draft.items && !draft.history.length && !imgs.length && !$('msg').value.trim() && !draft.mealSet && draft.time == null;
+  const want = FT.mealByTime();
+  if (pristine && draft.meal !== want) { draft.meal = want; renderMealSeg(); }
+  if (rolled) render(); else if (pristine) renderTimeLine();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshByClock(); });
+window.addEventListener('pageshow', refreshByClock);
+window.addEventListener('focus', refreshByClock);
+setInterval(refreshByClock, 60000);
 // เวลาแบบ 24 ชม. ใช้ select เอง (ช่อง type=time แสดง AM/PM ตามภาษาเครื่อง บังคับไม่ได้)
 const pad2 = n => String(n).padStart(2, '0');
 $('mh').innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => '<option>' + pad2(i) + '</option>').join('');
