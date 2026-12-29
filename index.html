@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261209a">
+<link rel="stylesheet" href="assets/app.css?v=20261229a">
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
 @media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero .me{grid-row:span 2}}
@@ -105,6 +105,7 @@
     <a class="tool" href="weight.html"><div class="bar" style="background:#ff8a6b"></div><div class="t">บันทึกน้ำหนัก</div><div class="d">ชั่งรายวันหรือรายสัปดาห์ ดูกราฟเทียบแผน</div></a>
     <a class="tool" href="calories.html"><div class="bar" style="background:#f5b82e"></div><div class="t">ตั้งเป้าหมาย</div><div class="d">ลด เพิ่ม หรือคงน้ำหนัก ได้แคลต่อวันและสารอาหาร</div></a>
     <a class="tool" href="timer.html"><div class="bar" style="background:#1e66d0"></div><div class="t">จับเวลา</div><div class="d">นับท่า เซ็ต เวลาพัก และเสียงเตือน</div></a>
+    <a class="tool" href="coach.html"><div class="bar" style="background:#a98bff"></div><div class="t">โค้ชไลฟ์สไตล์</div><div class="d">เล่าเรื่องงานเลี้ยง ทริป กิจกรรม ให้ AI แนะนำให้เข้ากับแผน</div></a>
   </div>
 
   <section class="card">
@@ -121,13 +122,13 @@
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261209a"></script>
+<script src="assets/app.js?v=20261229a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261209a"></script>
-<script src="assets/sync.js?v=20261209a"></script>
-<script src="assets/avatar.js?v=20261209a"></script>
+<script src="assets/firebase-config.js?v=20261229a"></script>
+<script src="assets/sync.js?v=20261229a"></script>
+<script src="assets/avatar.js?v=20261229a"></script>
 <script>
 {
 FT.nav('home');
@@ -268,7 +269,7 @@ $('confirm').addEventListener('click', () => {
       document.querySelectorAll('#inst-seg input').forEach(r => { r.checked = r.value === d; });
       $('inst-steps').classList.toggle('wide', d === 'pc');
       $('inst-steps').innerHTML = STEPS[d].map(([img, txt]) =>
-        '<li><img src="assets/install/' + img + '.svg?v=20261209b" alt="' + FT.esc(txt) + '" loading="lazy">' + FT.esc(txt) + '</li>').join('');
+        '<li><img src="assets/install/' + img + '.svg?v=20261229a" alt="' + FT.esc(txt) + '" loading="lazy">' + FT.esc(txt) + '</li>').join('');
       $('inst-steps').scrollLeft = 0;
     };
     $('inst-seg').addEventListener('change', e => show(e.target.value));

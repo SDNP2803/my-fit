@@ -71,3 +71,15 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty .btn{margin-top:12px}
 .note{font-size:13px;color:var(--mute)}
 @media(max-width:600px){.page{padding-top:14px}.nav .links a{padding:8px 10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat .v{font-size:20px}th,td{padding:10px 5px;font-size:14px}}
+/* มือถือ: แถวบน = ชื่อแอป + บัญชี + ปุ่มโหมด · แถวสอง = เมนู 4 ช่องเต็มความกว้าง */
+@media(max-width:520px){
+  .nav{gap:8px 10px;padding-top:10px;padding-bottom:10px}
+  .nav .brand{order:0}
+  .nav .acct{order:1}
+  .nav .themebtn{order:2;margin-left:0}
+  .nav .links{order:3;width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .nav .links a{justify-content:center;padding:8px 2px;white-space:nowrap}
+  .acct .st.ok{font-size:0;display:inline-flex}
+  .acct .st.ok::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--ok)}
+  .acct button{padding:0 10px}
+}

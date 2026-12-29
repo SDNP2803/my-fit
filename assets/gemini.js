@@ -253,6 +253,36 @@ window.Gemini = (function () {
     schema: ADVICE.schema,
     parse: ADVICE.parse
   };
+  // งานที่ 4: โค้ชไลฟ์สไตล์ (แชตต่อเนื่อง) · กิจกรรม ทริป งานเลี้ยง การดื่ม ให้สอดคล้องกับแผน
+  const COACH = {
+    system: [
+      'คุณเป็นโค้ชไลฟ์สไตล์และสุขภาพที่เป็นมิตร คุยภาษาไทยแบบเป็นกันเอง ช่วยวางแผนชีวิตประจำวัน กิจกรรม ทริปเที่ยว งานเลี้ยง ให้สอดคล้องกับแผนน้ำหนักของผู้ใช้',
+      'ข้อความแรกมี "ข้อมูลของผู้ใช้" (แผน เป้าแคล อาหารและน้ำหนักช่วงนี้) ที่ระบบคำนวณมาแล้ว ใช้ตัวเลขตามนั้น ห้ามแต่งตัวเลขของผู้ใช้ขึ้นเอง',
+      'reply: ตอบตรงคำถามก่อน 2–5 ประโยค อ้างอิงแผนของผู้ใช้ เช่น เป้าเพิ่มน้ำหนักควรกินให้ถึงเป้าแม้วันเที่ยว เป้าลดน้ำหนักให้เลือกทางที่เบากว่า',
+      'ideas: 0–5 ข้อ ไอเดียที่ทำได้จริง เช่น กิจกรรมหรือทริปที่ได้ขยับตัว (เดินป่า ปั่นจักรยาน ว่ายน้ำ เดินเที่ยวเมือง) วิธีเลือกเมนูในงานเลี้ยง การกินมื้อถัดไป ถ้าคำถามไม่ต้องการไอเดีย ให้ส่งอาร์เรย์ว่าง',
+      'ถ้าแนะนำสถานที่ ให้เป็นประเภทกิจกรรมหรือย่านที่รู้จักกันทั่วไป และบอกให้เช็กเวลาเปิดหรือรายละเอียดล่าสุดเอง ห้ามแต่งชื่อร้าน ราคา หรือเวลาเปิด',
+      'เรื่องแอลกอฮอล์: ให้ข้อมูลตามจริงว่าแคลอรีสูงและกระทบการนอนและการฟื้นตัว แนะนำแบบลดผลกระทบ (ดื่มน้ำสลับ กินก่อนดื่ม นับแคลเครื่องดื่ม) ไม่ส่งเสริมให้ดื่ม ไม่ตำหนิ',
+      'ห้ามแนะนำให้อดอาหาร งดมื้อ หรือออกกำลังหักโหมเพื่อ "ชดเชย" มื้อที่กินเยอะ ให้กลับมากินตามแผนมื้อถัดไปแทน',
+      'ไม่วินิจฉัยโรค ไม่แนะนำยาหรืออาหารเสริม ถ้าผู้ใช้เล่าอาการผิดปกติ ให้แนะนำพบแพทย์',
+      'ตอบเป็น JSON ตาม schema เท่านั้น'
+    ].join('\n'),
+    schema: {
+      type: 'object',
+      properties: { reply: { type: 'string' }, ideas: { type: 'array', items: { type: 'string' } } },
+      required: ['reply', 'ideas']
+    },
+    parse: ({ j }) => ({
+      reply: fixTh(j.reply).slice(0, 1200),
+      ideas: (Array.isArray(j.ideas) ? j.ideas : []).slice(0, 6).map(t => fixTh(t).slice(0, 300))
+    })
+  };
+  // history = [{role:'user'|'model', text}] · context = สรุปข้อมูลผู้ใช้ (ใส่ไว้หน้าข้อความแรก)
+  function coach(history, context, onStep) {
+    const contents = history.map((h, i) => ({ role: h.role === 'model' ? 'model' : 'user',
+      parts: [{ text: (i === 0 ? 'ข้อมูลของผู้ใช้ (ระบบคำนวณ):\n' + context + '\n\nข้อความ: ' : '') + h.text }] }));
+    return generate(contents, COACH, onStep);
+  }
+
   function weightAdvise(summary, onStep) {
     return generate([{ role: 'user', parts: [{ text: summary }] }], WEIGHT, onStep);
   }
@@ -289,6 +319,6 @@ window.Gemini = (function () {
     get autoModel() { return get(LS.auto); },
     remember: (list, pick) => { set(LS.list, JSON.stringify(list || [])); set(LS.auto, pick || ''); },
     get models() { try { return JSON.parse(get(LS.list) || '[]'); } catch (e) { return []; } },
-    testKey, analyze, advise, weightAdvise, shrinkImage, pickDefault, GeminiError
+    testKey, analyze, advise, weightAdvise, coach, shrinkImage, pickDefault, GeminiError
   };
 })();

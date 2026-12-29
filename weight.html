@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261209a">
+<link rel="stylesheet" href="assets/app.css?v=20261229a">
 <style>
 .fig{position:relative;height:300px;margin-top:16px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -142,13 +142,13 @@ tr.wkh td b{color:var(--ink);font-weight:500}
 </main>
 
 <!-- ?v= คือเลขเวอร์ชัน: แก้ไฟล์ใน assets/ แล้วเปลี่ยนเลขนี้ทุกหน้า เบราว์เซอร์จะโหลดไฟล์ใหม่เอง -->
-<script src="assets/app.js?v=20261209a"></script>
+<script src="assets/app.js?v=20261229a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="assets/firebase-config.js?v=20261209a"></script>
-<script src="assets/sync.js?v=20261209a"></script>
-<script src="assets/gemini.js?v=20261209a"></script>
+<script src="assets/firebase-config.js?v=20261229a"></script>
+<script src="assets/sync.js?v=20261229a"></script>
+<script src="assets/gemini.js?v=20261229a"></script>
 <script>
 {
 FT.nav('weight');
@@ -377,6 +377,13 @@ function aiSummary(s) {
     rule && rule.apply ? 'เป้าแคลที่ระบบแนะนำ: ' + Math.round(rule.apply) + ' kcal/วัน' : 'เป้าแคลที่ระบบแนะนำ: ไม่มี (ไม่ต้องเสนอตัวเลขใหม่)',
     fs.days ? 'อาหารที่บันทึก: ' + fs.days + ' จาก ' + fs.span + ' วันล่าสุด · เฉลี่ยวันที่บันทึก ' + Math.round(fs.avg) + ' kcal/วัน (เทียบเป้า ' + Math.round(r.target) + ')' : 'อาหารที่บันทึก: ไม่มีข้อมูลในช่วงนี้'
   ];
+  // สิ่งที่ผู้ใช้เล่าในแชตโค้ช 14 วันล่าสุด (เช่น งานเลี้ยง ดื่ม กินไม่เป็นเวลา) ช่วยอธิบายน้ำหนักที่ขึ้นลง
+  try {
+    const since = Date.now() - 14 * 864e5;
+    const notes = (JSON.parse(localStorage.getItem('ft-coach') || '[]') || []).filter(m => m.role === 'user' && m.t >= since).slice(-6)
+      .map(m => '- ' + FT.thDate(new Date(m.t)) + ': ' + String(m.text).replace(/\s+/g, ' ').slice(0, 200));
+    if (notes.length) lines.push('สิ่งที่ผู้ใช้เล่าในแชตโค้ช 14 วันล่าสุด (ใช้ประกอบ ไม่ใช่ตัวเลข):', ...notes);
+  } catch (e) {}
   // ประมาณ TDEE จริงจากอาหาร + น้ำหนัก (เมื่อข้อมูลพอ)
   if (fs.days >= 10 && s.recentRate != null) lines.push('TDEE จริงโดยประมาณจากข้อมูล: ' + Math.round(fs.avg - s.recentRate * FT.KCAL_PER_KG / 7) + ' kcal (ใช้ได้ถ้าบันทึกอาหารครบทุกมื้อ)');
   return lines.join('\n');

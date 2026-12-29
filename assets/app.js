@@ -6,9 +6,10 @@ window.FT = (function () {
   const PAGES = [
     { id: 'home', href: './', label: 'หน้าหลัก' },
     { id: 'food', href: 'food.html', label: 'อาหาร' },
+    { id: 'weight', href: 'weight.html', label: 'น้ำหนัก' },
     { id: 'timer', href: 'timer.html', label: 'จับเวลา' }
   ];
-  const PARENT = { calories: 'home', weight: 'home' };   // หน้าย่อย → ไฮไลต์เมนูแม่
+  const PARENT = { calories: 'home', coach: 'home' };   // หน้าย่อย → ไฮไลต์เมนูแม่
   function nav(current) {
     current = PARENT[current] || current;
     const el = document.getElementById('nav');
